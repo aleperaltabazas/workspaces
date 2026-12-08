@@ -4,13 +4,18 @@ module Workspaces.Image
   ( baseDockerfile,
     baseImageTag,
     containerUser,
+    contentHash,
     ensureBaseImage,
   )
 where
 
-import Data.Char (isAsciiLower, isDigit)
+import Data.Bits (xor)
+import Data.Char (isAsciiLower, isDigit, ord)
 import Data.FileEmbed (embedStringFile)
+import Data.List (intercalate)
 import qualified Data.Text as T
+import Data.Word (Word64)
+import Numeric (showHex)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Workspaces.Docker (runDocker)
@@ -37,10 +42,18 @@ containerUser host
         \list lp mail man news nobody nogroup operator plugdev proxy root sasl shadow src \
         \staff sudo sync sys tape tty users utmp uucp video voice www-data"
 
--- | La imagen crea un usuario con el nombre, UID y GID del host, así que depende de los tres.
+-- | FNV-1a de 64 bits, en hexadecimal. Solo detecta cambios: no es criptográfico.
+contentHash :: String -> String
+contentHash = hex . foldl' step 0xcbf29ce484222325
+  where
+    step :: Word64 -> Char -> Word64
+    step h c = (h `xor` fromIntegral (ord c)) * 0x100000001b3
+    hex h = let digits = showHex h "" in replicate (16 - length digits) '0' ++ digits
+
+-- | La imagen depende del usuario del host (nombre, UID, GID) y del contenido del Dockerfile.
 baseImageTag :: Int -> Int -> String -> T.Text
 baseImageTag uid gid user =
-  T.pack ("ws-base:uid" ++ show uid ++ "-gid" ++ show gid ++ "-" ++ containerUser user)
+  T.pack (intercalate "-" ["ws-base:uid" ++ show uid, "gid" ++ show gid, containerUser user, contentHash baseDockerfile])
 
 -- | Construye la imagen base si todavía no existe. Devuelve su tag.
 ensureBaseImage :: Int -> Int -> String -> IO (Either WorkspaceError T.Text)

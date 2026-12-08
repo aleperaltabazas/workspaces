@@ -1,6 +1,7 @@
 module Workspaces.ImageSpec (spec) where
 
 import Data.List (isInfixOf)
+import qualified Data.Text as T
 import Test.Hspec
 import Workspaces.Image
 
@@ -18,10 +19,19 @@ spec = do
     it "falls back to dev for names already taken in the image" $
       map containerUser ["root", "mail", "sudo"] `shouldBe` replicate 3 "dev"
 
+  describe "contentHash" $ do
+    it "matches the FNV-1a reference values" $ do
+      contentHash "" `shouldBe` "cbf29ce484222325"
+      contentHash "a" `shouldBe` "af63dc4c8601ec8c"
+
+    it "changes when the content changes" $
+      contentHash "FROM ubuntu:24.04" `shouldNotBe` contentHash "FROM ubuntu:26.04"
+
   describe "baseImageTag" $
-    it "depends on the UID, the GID and the username" $ do
-      baseImageTag 1000 1000 "alice" `shouldBe` "ws-base:uid1000-gid1000-alice"
-      baseImageTag 1001 1000 "root" `shouldBe` "ws-base:uid1001-gid1000-dev"
+    it "depends on the UID, the GID, the username and the Dockerfile" $ do
+      let hash = T.pack (contentHash baseDockerfile)
+      baseImageTag 1000 1000 "alice" `shouldBe` "ws-base:uid1000-gid1000-alice-" <> hash
+      baseImageTag 1001 1000 "root" `shouldBe` "ws-base:uid1001-gid1000-dev-" <> hash
 
   describe "baseDockerfile" $
     it "is embedded from support/Dockerfile.base" $ do
