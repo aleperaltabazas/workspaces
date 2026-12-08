@@ -1,0 +1,52 @@
+name: workspaces
+version: 0.1.0
+
+default-extensions:
+  - OverloadedStrings
+  - OverloadedRecordDot
+  - DuplicateRecordFields
+  - ScopedTypeVariables
+
+ghc-options:
+  - -Wall
+  - -Wcompat
+  - -Widentities
+  - -Wincomplete-record-updates
+  - -Wincomplete-uni-patterns
+  - -Wpartial-fields
+  - -Wredundant-constraints
+
+dependencies:
+  - base >= 4.7 && < 5
+  - aeson
+  - bytestring
+  - directory
+  - file-embed
+  - filepath
+  - optparse-applicative
+  - process
+  - temporary
+  - text
+  - unix
+
+library:
+  source-dirs: src
+
+executables:
+  ws:
+    source-dirs: app
+    main: Main.hs
+    dependencies:
+      - workspaces
+    ghc-options:
+      - -threaded
+
+tests:
+  workspaces-test:
+    source-dirs: test
+    main: Spec.hs
+    dependencies:
+      - workspaces
+      - hspec
+    build-tools:
+      - hspec-discover
