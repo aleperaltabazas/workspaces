@@ -33,6 +33,15 @@ spec = do
     it "marks read-only mounts with readonly" $
       mountArg assets `shouldBe` "type=bind,source=/home/me/assets,target=/workspace/assets,readonly"
 
+  describe "execArgs" $ do
+    it "asks for a TTY when attached to a terminal" $
+      execArgs True (mkWs "my-game" []).name ["bash"]
+        `shouldBe` ["exec", "-i", "-t", "my-game", "bash"]
+
+    it "only keeps stdin open without a terminal" $
+      execArgs False (mkWs "my-game" []).name ["bash", "-lc", "ls -la"]
+        `shouldBe` ["exec", "-i", "my-game", "bash", "-lc", "ls -la"]
+
   describe "parseRunning" $ do
     it "reads true as running" $
       parseRunning "true\n" `shouldBe` Running

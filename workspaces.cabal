@@ -11,11 +11,13 @@ build-type:     Simple
 library
   exposed-modules:
       Workspaces.Cli
+      Workspaces.Command.Bash
       Workspaces.Command.Common
       Workspaces.Command.Ls
       Workspaces.Command.New
       Workspaces.Command.Ps
       Workspaces.Command.Rm
+      Workspaces.Command.Run
       Workspaces.Command.Start
       Workspaces.Command.Stop
       Workspaces.Docker

@@ -2,6 +2,8 @@ module Workspaces.Docker
   ( createArgs,
     mountArg,
     runDocker,
+    attachDocker,
+    execArgs,
     ContainerStatus (..),
     containerStatus,
     parseRunning,
@@ -11,7 +13,7 @@ where
 import Control.Exception (IOException, try)
 import qualified Data.Text as T
 import System.Exit (ExitCode (..))
-import System.Process (readProcessWithExitCode)
+import System.Process (CreateProcess (..), proc, readProcessWithExitCode, waitForProcess, withCreateProcess)
 import Workspaces.Error (WorkspaceError (..))
 import Workspaces.Types
 
@@ -68,3 +70,17 @@ parseRunning :: String -> ContainerStatus
 parseRunning out = case T.strip (T.pack out) of
   "true" -> Running
   _ -> NotRunning
+
+-- | Argumentos de `docker exec`. Con terminal se pide además un TTY.
+execArgs :: Bool -> WorkspaceName -> [String] -> [String]
+execArgs isTerminal n cmd =
+  ["exec", "-i"] ++ ["-t" | isTerminal] ++ [T.unpack (unWorkspaceName n)] ++ cmd
+
+-- | Como 'runDocker', pero conectado a la terminal del usuario: no captura nada.
+-- Devuelve el código de salida del comando.
+attachDocker :: [String] -> IO (Either WorkspaceError ExitCode)
+attachDocker args = do
+  r <- try (withCreateProcess (proc "docker" args) {delegate_ctlc = True} (\_ _ _ h -> waitForProcess h))
+  pure $ case r of
+    Left e -> Left (DockerUnavailable (T.pack (show (e :: IOException))))
+    Right code -> Right code

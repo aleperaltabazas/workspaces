@@ -19,6 +19,7 @@ data WorkspaceError
   | WorkspaceNotFound Text
   | WorkspaceAlreadyExists Text
   | WorkspaceRunning Text
+  | WorkspaceNotRunning Text
   | StateCorrupt FilePath Text
   | DockerUnavailable Text
   | DockerFailed Text Int Text -- ^ comando, código de salida, stderr
@@ -37,6 +38,7 @@ renderWorkspaceError = \case
   WorkspaceNotFound n -> "no workspace named " <> n
   WorkspaceAlreadyExists n -> "a workspace named " <> n <> " already exists"
   WorkspaceRunning n -> "workspace " <> n <> " is running; stop it first"
+  WorkspaceNotRunning n -> "workspace " <> n <> " is not running; start it first"
   StateCorrupt path reason ->
     "state file " <> T.pack path <> " is corrupt: " <> reason
   DockerUnavailable reason -> "could not run docker: " <> reason

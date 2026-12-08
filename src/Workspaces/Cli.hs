@@ -8,10 +8,12 @@ import Options.Applicative
 import System.Environment (getArgs)
 import System.Exit (exitFailure)
 import System.IO (hPutStrLn, stderr)
+import qualified Workspaces.Command.Bash as Cmd.Bash
 import qualified Workspaces.Command.Ls as Cmd.Ls
 import qualified Workspaces.Command.New as Cmd.New
 import qualified Workspaces.Command.Ps as Cmd.Ps
 import qualified Workspaces.Command.Rm as Cmd.Rm
+import qualified Workspaces.Command.Run as Cmd.Run
 import qualified Workspaces.Command.Start as Cmd.Start
 import qualified Workspaces.Command.Stop as Cmd.Stop
 import Workspaces.Error (WorkspaceError, renderWorkspaceError)
@@ -25,10 +27,12 @@ data Command
   | Start T.Text
   | Stop T.Text
   | Ps
+  | Bash T.Text
+  | Exec T.Text String
 
 -- | Sin --help propio: parseArgs lo agrega.
 parser :: Parser Command
-parser = subparser (newCmd <> lsCmd <> rmCmd <> startCmd <> stopCmd <> psCmd)
+parser = subparser (newCmd <> lsCmd <> rmCmd <> startCmd <> stopCmd <> psCmd <> bashCmd <> runCmd)
   where
     newCmd = command "new" (makeInfo "Create a workspace, mounting each PATH" newP)
     lsCmd =
@@ -40,10 +44,14 @@ parser = subparser (newCmd <> lsCmd <> rmCmd <> startCmd <> stopCmd <> psCmd)
     startCmd = command "start" (makeInfo "Start a workspace" startP)
     stopCmd = command "stop" (makeInfo "Stop a workspace" stopP)
     psCmd = command "ps" (makeInfo "List running workspaces" (pure Ps))
+    bashCmd = command "bash" (makeInfo "Open a shell inside a workspace" bashP)
+    runCmd = command "run" (makeInfo "Run a command line inside a workspace" runP)
     newP = New <$> strArgument (metavar "NAME") <*> many (strArgument (metavar "PATH"))
     rmP = Rm <$> strArgument (metavar "NAME")
     startP = Start <$> strArgument (metavar "NAME")
     stopP = Stop <$> strArgument (metavar "NAME")
+    bashP = Bash <$> strArgument (metavar "NAME")
+    runP = Exec <$> strArgument (metavar "NAME") <*> strArgument (metavar "COMMAND")
 
 run :: IO ()
 run = do
@@ -60,3 +68,5 @@ dispatch = \case
   Start n -> Cmd.Start.run n
   Stop n -> Cmd.Stop.run n
   Ps -> Cmd.Ps.run
+  Bash n -> Cmd.Bash.run n
+  Exec n commandLine -> Cmd.Run.run n commandLine
