@@ -6,6 +6,7 @@ module Workspaces.Error
   )
 where
 
+import Control.Exception (Exception)
 import Data.Text (Text)
 import qualified Data.Text as T
 
@@ -17,10 +18,13 @@ data WorkspaceError
   | WorkspaceNameHyphenEdge Text
   | WorkspaceNotFound Text
   | WorkspaceAlreadyExists Text
+  | WorkspaceRunning Text
   | StateCorrupt FilePath Text
   | DockerUnavailable Text
   | DockerFailed Text Int Text -- ^ comando, código de salida, stderr
   deriving (Eq, Show)
+
+instance Exception WorkspaceError
 
 -- | Texto para el usuario. El CLI siempre muestra mensajes en inglés.
 renderWorkspaceError :: WorkspaceError -> Text
@@ -32,6 +36,7 @@ renderWorkspaceError = \case
   WorkspaceNameHyphenEdge n -> "workspace name cannot start or end with a hyphen: " <> n
   WorkspaceNotFound n -> "no workspace named " <> n
   WorkspaceAlreadyExists n -> "a workspace named " <> n <> " already exists"
+  WorkspaceRunning n -> "workspace " <> n <> " is running; stop it first"
   StateCorrupt path reason ->
     "state file " <> T.pack path <> " is corrupt: " <> reason
   DockerUnavailable reason -> "could not run docker: " <> reason

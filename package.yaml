@@ -28,6 +28,7 @@ dependencies:
   - process
   - temporary
   - text
+  - transformers
   - unix
 
 library:
