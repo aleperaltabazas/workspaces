@@ -7,6 +7,7 @@ module Workspaces.Error
 where
 
 import Data.Text (Text)
+import qualified Data.Text as T
 
 -- | Errores de dominio. Cada caso lleva solo lo necesario para explicarlo.
 -- Los errores de Docker y de IO se suman cuando existan los módulos que los producen.
@@ -15,6 +16,9 @@ data WorkspaceError
   | WorkspaceNameTooLong Text
   | InvalidWorkspaceNameChars Text
   | WorkspaceNameHyphenEdge Text
+  | WorkspaceNotFound Text
+  | WorkspaceAlreadyExists Text
+  | StateCorrupt FilePath Text
   deriving (Eq, Show)
 
 -- | Texto para el usuario. El CLI siempre muestra mensajes en inglés.
@@ -25,3 +29,7 @@ renderWorkspaceError = \case
   InvalidWorkspaceNameChars n ->
     "workspace name may only contain lowercase letters, digits and hyphens: " <> n
   WorkspaceNameHyphenEdge n -> "workspace name cannot start or end with a hyphen: " <> n
+  WorkspaceNotFound n -> "no workspace named " <> n
+  WorkspaceAlreadyExists n -> "a workspace named " <> n <> " already exists"
+  StateCorrupt path reason ->
+    "state file " <> T.pack path <> " is corrupt: " <> reason
