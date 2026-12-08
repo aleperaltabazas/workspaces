@@ -23,7 +23,7 @@ run input paths = do
     Right _ -> orThrow (Left (WorkspaceAlreadyExists input))
     Left _ -> pure ()
   mountList <- liftIO (traverse mountFor paths)
-  tag <- orThrowIO (ensureBaseImage context.uid context.gid)
+  tag <- orThrowIO (ensureBaseImage context.uid context.gid context.username)
   let ws = Workspace {name = n, image = tag, mounts = mountList}
   _ <- docker (createArgs ws)
   st' <- orThrow (addWorkspace ws context.state)
