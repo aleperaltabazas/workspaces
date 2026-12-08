@@ -4,6 +4,7 @@ module Workspaces.State
     addWorkspace,
     findWorkspace,
     removeWorkspace,
+    updateWorkspace,
   )
 where
 
@@ -34,3 +35,9 @@ removeWorkspace :: WorkspaceName -> State -> Either WorkspaceError State
 removeWorkspace n (State m)
   | M.member n m = Right (State (M.delete n m))
   | otherwise = Left (WorkspaceNotFound (unWorkspaceName n))
+
+-- | Reemplaza el workspace del mismo nombre. Falla si no existe.
+updateWorkspace :: Workspace -> State -> Either WorkspaceError State
+updateWorkspace ws (State m)
+  | M.member ws.name m = Right (State (M.insert ws.name ws m))
+  | otherwise = Left (WorkspaceNotFound (unWorkspaceName ws.name))

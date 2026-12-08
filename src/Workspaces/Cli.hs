@@ -10,6 +10,7 @@ import System.Exit (exitFailure)
 import System.IO (hPutStrLn, stderr)
 import qualified Workspaces.Command.Bash as Cmd.Bash
 import qualified Workspaces.Command.Ls as Cmd.Ls
+import qualified Workspaces.Command.Mount as Cmd.Mount
 import qualified Workspaces.Command.New as Cmd.New
 import qualified Workspaces.Command.Ps as Cmd.Ps
 import qualified Workspaces.Command.Rm as Cmd.Rm
@@ -29,10 +30,11 @@ data Command
   | Ps
   | Bash T.Text
   | Exec T.Text String
+  | Mount Bool T.Text [String]
 
 -- | Sin --help propio: parseArgs lo agrega.
 parser :: Parser Command
-parser = subparser (newCmd <> lsCmd <> rmCmd <> startCmd <> stopCmd <> psCmd <> bashCmd <> runCmd)
+parser = subparser (newCmd <> lsCmd <> rmCmd <> startCmd <> stopCmd <> psCmd <> bashCmd <> runCmd <> mountCmd)
   where
     newCmd = command "new" (makeInfo "Create a workspace, mounting each PATH" newP)
     lsCmd =
@@ -46,12 +48,18 @@ parser = subparser (newCmd <> lsCmd <> rmCmd <> startCmd <> stopCmd <> psCmd <> 
     psCmd = command "ps" (makeInfo "List running workspaces" (pure Ps))
     bashCmd = command "bash" (makeInfo "Open a shell inside a workspace" bashP)
     runCmd = command "run" (makeInfo "Run a command line inside a workspace" runP)
+    mountCmd = command "mount" (makeInfo "Add mounts to a stopped workspace" mountP)
     newP = New <$> strArgument (metavar "NAME") <*> many (strArgument (metavar "PATH[:DEST][:ro|rw]"))
     rmP = Rm <$> strArgument (metavar "NAME")
     startP = Start <$> strArgument (metavar "NAME")
     stopP = Stop <$> strArgument (metavar "NAME")
     bashP = Bash <$> strArgument (metavar "NAME")
     runP = Exec <$> strArgument (metavar "NAME") <*> strArgument (metavar "COMMAND")
+    mountP =
+      Mount
+        <$> switch (short 'f' <> long "force" <> help "Replace mounts that use the same destination")
+        <*> strArgument (metavar "NAME")
+        <*> some (strArgument (metavar "PATH[:DEST][:ro|rw]"))
 
 run :: IO ()
 run = do
@@ -70,3 +78,4 @@ dispatch = \case
   Ps -> Cmd.Ps.run
   Bash n -> Cmd.Bash.run n
   Exec n commandLine -> Cmd.Run.run n commandLine
+  Mount force n specs -> Cmd.Mount.run force n specs

@@ -6,12 +6,16 @@ module Workspaces.Image
     containerUser,
     contentHash,
     ensureBaseImage,
+    nextWorkspaceImage,
+    isWorkspaceImage,
+    removeWorkspaceImage,
   )
 where
 
 import Data.Bits (xor)
 import Data.Char (isAsciiLower, isDigit, ord)
 import Data.FileEmbed (embedStringFile)
+import Control.Monad (when)
 import Data.List (intercalate)
 import qualified Data.Text as T
 import Data.Word (Word64)
@@ -20,6 +24,7 @@ import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Workspaces.Docker (runDocker)
 import Workspaces.Error (WorkspaceError)
+import Workspaces.Types (WorkspaceName, unWorkspaceName)
 
 -- | Dockerfile base, embebido en el binario al compilar.
 baseDockerfile :: String
@@ -74,3 +79,25 @@ ensureBaseImage uid gid user = do
             dir
           ]
       pure (tag <$ r)
+
+-- | Tag para la próxima imagen propia de un workspace: ws-workspace:<nombre>.<n>.
+-- Un nombre de workspace no puede tener puntos, así que no hay ambigüedad.
+nextWorkspaceImage :: WorkspaceName -> T.Text -> T.Text
+nextWorkspaceImage n current = prefix <> T.pack (show (previous + 1))
+  where
+    prefix = "ws-workspace:" <> unWorkspaceName n <> "."
+    previous :: Int
+    previous = case (reads . T.unpack) <$> T.stripPrefix prefix current of
+      Just [(value, "")] -> value
+      _ -> 0
+
+isWorkspaceImage :: T.Text -> Bool
+isWorkspaceImage = T.isPrefixOf "ws-workspace:"
+
+-- | Borra la imagen si es propia de un workspace. La imagen base se comparte y no se toca.
+-- Es limpieza: si falla, no interrumpe el comando.
+removeWorkspaceImage :: T.Text -> IO ()
+removeWorkspaceImage tag =
+  when (isWorkspaceImage tag) $ do
+    _ <- runDocker ["rmi", T.unpack tag]
+    pure ()

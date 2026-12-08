@@ -5,6 +5,7 @@ import Control.Monad.Trans.Reader (asks)
 import qualified Data.Text as T
 import Workspaces.Docker (ContainerStatus (..), containerStatus)
 import Workspaces.Error (WorkspaceError (..))
+import Workspaces.Image (removeWorkspaceImage)
 import Workspaces.Run
 import Workspaces.State (removeWorkspace)
 import Workspaces.Store (saveState)
@@ -23,5 +24,7 @@ run input = do
     NoContainer -> pure ()
   st <- asks (.state)
   st' <- orThrow (removeWorkspace ws.name st)
-  liftIO (saveState st')
-  liftIO (putStrLn ("removed workspace " ++ T.unpack input))
+  liftIO $ do
+    saveState st'
+    removeWorkspaceImage ws.image
+    putStrLn ("removed workspace " ++ T.unpack input)

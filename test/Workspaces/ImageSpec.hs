@@ -4,6 +4,7 @@ import Data.List (isInfixOf)
 import qualified Data.Text as T
 import Test.Hspec
 import Workspaces.Image
+import Workspaces.Types (workspaceName)
 
 spec :: Spec
 spec = do
@@ -32,6 +33,17 @@ spec = do
       let hash = T.pack (contentHash baseDockerfile)
       baseImageTag 1000 1000 "alice" `shouldBe` "ws-base:uid1000-gid1000-alice-" <> hash
       baseImageTag 1001 1000 "root" `shouldBe` "ws-base:uid1001-gid1000-dev-" <> hash
+
+  describe "nextWorkspaceImage" $
+    it "numbers the images of a workspace" $ do
+      let name = either (error . show) id (workspaceName "my-game")
+      nextWorkspaceImage name "ws-base:uid1000" `shouldBe` "ws-workspace:my-game.1"
+      nextWorkspaceImage name "ws-workspace:my-game.1" `shouldBe` "ws-workspace:my-game.2"
+
+  describe "isWorkspaceImage" $
+    it "does not match the shared base image" $ do
+      isWorkspaceImage "ws-workspace:my-game.1" `shouldBe` True
+      isWorkspaceImage "ws-base:uid1000-gid1000" `shouldBe` False
 
   describe "baseDockerfile" $
     it "is embedded from support/Dockerfile.base" $ do

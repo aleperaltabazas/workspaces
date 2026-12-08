@@ -20,7 +20,9 @@ data WorkspaceError
   | WorkspaceAlreadyExists Text
   | WorkspaceRunning Text
   | WorkspaceNotRunning Text
+  | ContainerMissing Text
   | StateCorrupt FilePath Text
+  | MountTaken FilePath FilePath -- ^ destino ocupado y el path del host que lo usa
   | InvalidMountSpec Text
   | MountSourceMissing FilePath
   | MountHasComma FilePath
@@ -43,6 +45,9 @@ renderWorkspaceError = \case
   WorkspaceAlreadyExists n -> "a workspace named " <> n <> " already exists"
   WorkspaceRunning n -> "workspace " <> n <> " is running; stop it first"
   WorkspaceNotRunning n -> "workspace " <> n <> " is not running; start it first"
+  ContainerMissing n -> "the container of workspace " <> n <> " no longer exists"
+  MountTaken dest current ->
+    T.pack dest <> " is already mounted from " <> T.pack current <> "; use --force to replace it"
   StateCorrupt path reason ->
     "state file " <> T.pack path <> " is corrupt: " <> reason
   InvalidMountSpec spec -> "invalid mount " <> spec <> "; expected PATH[:DEST][:ro|rw]"

@@ -59,6 +59,21 @@ spec = do
       inProject $ \_ ->
         resolveMounts ["nope"] `shouldReturn` Left (MountSourceMissing "nope")
 
+  describe "mergeMounts" $ do
+    let code = Mount "/a/code" "/workspace/code" ReadWrite
+        docs = Mount "/a/docs" "/workspace/docs" ReadWrite
+        other = Mount "/b/code" "/workspace/code" ReadOnly
+
+    it "appends mounts with free destinations" $
+      mergeMounts False [code] [docs] `shouldBe` Right [code, docs]
+
+    it "refuses a taken destination without force" $
+      mergeMounts False [code, docs] [other]
+        `shouldBe` Left (MountTaken "/workspace/code" "/a/code")
+
+    it "replaces it with force, keeping the rest" $
+      mergeMounts True [code, docs] [other] `shouldBe` Right [docs, other]
+
 -- | Directorio temporal con src/assets y game/assets, usado como directorio actual.
 inProject :: (FilePath -> IO ()) -> IO ()
 inProject action =

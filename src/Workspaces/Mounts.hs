@@ -6,6 +6,7 @@ module Workspaces.Mounts
     mountDestination,
     checkCollisions,
     resolveMounts,
+    mergeMounts,
   )
 where
 
@@ -85,3 +86,14 @@ resolveMounts raws = runExceptT $ do
       -- montar sobre la raíz del container no es válido
       when (dest == "/") $ throwE (InvalidMountSpec (T.pack raw))
       pure (spec.source, Mount {hostPath = absSource, containerPath = dest, accessMode = spec.mode})
+
+-- | Suma mounts nuevos a los existentes. Un destino ocupado es error, salvo con force,
+-- que reemplaza el mount anterior.
+mergeMounts :: Bool -> [Mount] -> [Mount] -> Either WorkspaceError [Mount]
+mergeMounts force current new =
+  case [old | old <- current, taken old] of
+    old : _ | not force -> Left (MountTaken old.containerPath old.hostPath)
+    _ -> Right (filter (not . taken) current ++ new)
+  where
+    taken :: Mount -> Bool
+    taken old = old.containerPath `elem` map (.containerPath) new
