@@ -48,7 +48,7 @@ mkName :: T.Text -> WorkspaceName
 mkName t = either (error . show) id (workspaceName t)
 
 mkWs :: T.Text -> Workspace
-mkWs t = Workspace {name = mkName t, image = "ubuntu:24.04", mounts = []}
+mkWs t = Workspace {name = mkName t, image = "ubuntu:24.04", mounts = [], globals = []}
 
 addWs :: Workspace -> State -> State
 addWs ws st = either (error . show) id (addWorkspace ws st)

@@ -15,6 +15,7 @@ import qualified Data.Text as T
 import System.Exit (ExitCode (..))
 import System.Process (CreateProcess (..), proc, readProcessWithExitCode, waitForProcess, withCreateProcess)
 import Workspaces.Error (WorkspaceError (..))
+import Workspaces.Mounts (effectiveMounts)
 import Workspaces.Types
 
 -- | Argumentos de `docker create` para un workspace. Función pura: no ejecuta nada.
@@ -26,7 +27,7 @@ createArgs ws =
     "--name", n,
     "--hostname", n
   ]
-    ++ concatMap (\m -> ["--mount", mountArg m]) ws.mounts
+    ++ concatMap (\m -> ["--mount", mountArg m]) (effectiveMounts ws.mounts ws.globals)
     ++ [T.unpack ws.image, "sleep", "infinity"]
   where
     n = T.unpack (unWorkspaceName ws.name)

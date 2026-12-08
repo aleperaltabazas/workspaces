@@ -16,13 +16,13 @@ spec = do
                      "ubuntu:24.04", "sleep", "infinity"
                    ]
 
-    it "adds one --mount per mount, in order" $
+    it "adds one --mount per mount, sorted by destination" $
       createArgs (mkWs "my-game" [code, assets])
         `shouldBe` [ "create", "--init",
                      "--name", "my-game",
                      "--hostname", "my-game",
-                     "--mount", "type=bind,source=/home/me/code,target=/workspace/code",
                      "--mount", "type=bind,source=/home/me/assets,target=/workspace/assets,readonly",
+                     "--mount", "type=bind,source=/home/me/code,target=/workspace/code",
                      "ubuntu:24.04", "sleep", "infinity"
                    ]
 
@@ -58,4 +58,4 @@ code = Mount {hostPath = "/home/me/code", containerPath = "/workspace/code", acc
 assets = Mount {hostPath = "/home/me/assets", containerPath = "/workspace/assets", accessMode = ReadOnly}
 
 mkWs :: T.Text -> [Mount] -> Workspace
-mkWs t ms = Workspace {name = either (error . show) id (workspaceName t), image = "ubuntu:24.04", mounts = ms}
+mkWs t ms = Workspace {name = either (error . show) id (workspaceName t), image = "ubuntu:24.04", mounts = ms, globals = []}

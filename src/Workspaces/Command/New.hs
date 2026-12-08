@@ -21,9 +21,11 @@ run input specs = do
   case findWorkspace n context.state of
     Right _ -> orThrow (Left (WorkspaceAlreadyExists input))
     Left _ -> pure ()
-  mountList <- orThrowIO (resolveMounts specs)
+  homes <- mountHomes
+  mountList <- orThrowIO (resolveMounts homes specs)
+  global <- currentGlobals
   tag <- orThrowIO (ensureBaseImage context.uid context.gid context.username)
-  let ws = Workspace {name = n, image = tag, mounts = mountList}
+  let ws = Workspace {name = n, image = tag, mounts = mountList, globals = global}
   _ <- docker (createArgs ws)
   st' <- orThrow (addWorkspace ws context.state)
   liftIO (saveState st')

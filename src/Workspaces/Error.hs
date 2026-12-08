@@ -23,6 +23,8 @@ data WorkspaceError
   | ContainerMissing Text
   | StateCorrupt FilePath Text
   | MountTaken FilePath FilePath -- ^ destino ocupado y el path del host que lo usa
+  | ConfigInvalid FilePath Text
+  | RelativeGlobalMount FilePath
   | InvalidMountSpec Text
   | MountSourceMissing FilePath
   | MountHasComma FilePath
@@ -50,6 +52,9 @@ renderWorkspaceError = \case
     T.pack dest <> " is already mounted from " <> T.pack current <> "; use --force to replace it"
   StateCorrupt path reason ->
     "state file " <> T.pack path <> " is corrupt: " <> reason
+  ConfigInvalid path reason -> "config file " <> T.pack path <> " is invalid: " <> reason
+  RelativeGlobalMount path ->
+    "global mounts need an absolute path or one starting with ~: " <> T.pack path
   InvalidMountSpec spec -> "invalid mount " <> spec <> "; expected PATH[:DEST][:ro|rw]"
   MountSourceMissing path -> "path does not exist: " <> T.pack path
   MountHasComma path -> "mount paths cannot contain commas: " <> T.pack path

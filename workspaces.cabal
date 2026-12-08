@@ -21,11 +21,13 @@ library
       Workspaces.Command.Run
       Workspaces.Command.Start
       Workspaces.Command.Stop
+      Workspaces.Config
       Workspaces.Docker
       Workspaces.Error
       Workspaces.Image
       Workspaces.Mounts
       Workspaces.Options
+      Workspaces.Recreate
       Workspaces.Run
       Workspaces.State
       Workspaces.Store
@@ -54,6 +56,7 @@ library
     , text
     , transformers
     , unix
+    , yaml
   default-language: Haskell2010
 
 executable ws
@@ -83,12 +86,14 @@ executable ws
     , transformers
     , unix
     , workspaces
+    , yaml
   default-language: Haskell2010
 
 test-suite workspaces-test
   type: exitcode-stdio-1.0
   main-is: Spec.hs
   other-modules:
+      Workspaces.ConfigSpec
       Workspaces.DockerSpec
       Workspaces.ImageSpec
       Workspaces.MountsSpec
@@ -122,4 +127,5 @@ test-suite workspaces-test
     , transformers
     , unix
     , workspaces
+    , yaml
   default-language: Haskell2010

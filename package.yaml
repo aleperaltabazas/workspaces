@@ -30,6 +30,7 @@ dependencies:
   - text
   - transformers
   - unix
+  - yaml
 
 library:
   source-dirs: src

@@ -11,7 +11,7 @@ module Workspaces.Types
   )
 where
 
-import Data.Aeson (FromJSON (..), ToJSON (..))
+import Data.Aeson (FromJSON (..), ToJSON (..), withObject, (.!=), (.:), (.:?))
 import Data.Char (isAsciiLower, isDigit)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -59,6 +59,16 @@ data Mount = Mount
 data Workspace = Workspace
   { name :: WorkspaceName,
     image :: Text, -- ref de la imagen base; después, el template
-    mounts :: [Mount]
+    mounts :: [Mount], -- los propios del workspace
+    globals :: [Mount] -- los globales con los que se creó el container actual
   }
-  deriving (Eq, Show, Generic, ToJSON, FromJSON)
+  deriving (Eq, Show, Generic, ToJSON)
+
+-- | A mano para poder leer estados guardados sin "globals".
+instance FromJSON Workspace where
+  parseJSON = withObject "Workspace" $ \o ->
+    Workspace
+      <$> o .: "name"
+      <*> o .: "image"
+      <*> o .: "mounts"
+      <*> o .:? "globals" .!= []

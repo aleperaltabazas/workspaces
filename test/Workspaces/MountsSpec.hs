@@ -39,12 +39,12 @@ spec = do
   describe "resolveMounts" $ do
     it "reports two paths that share a name" $
       inProject $ \_ ->
-        resolveMounts ["src/assets", "game/assets"]
+        resolveMounts homes ["src/assets", "game/assets"]
           `shouldReturn` Left (MountCollision "src/assets" "game/assets" "/workspace/assets")
 
     it "accepts them once a destination tells them apart" $
       inProject $ \root -> do
-        resolveMounts ["src/assets", "game/assets:game-assets:ro"]
+        resolveMounts homes ["src/assets", "game/assets:game-assets:ro"]
           `shouldReturn` Right
             [ Mount (root </> "src/assets") "/workspace/assets" ReadWrite,
               Mount (root </> "game/assets") "/workspace/game-assets" ReadOnly
@@ -53,11 +53,11 @@ spec = do
     it "names the current directory after itself" $
       inProject $ \root ->
         withCurrentDirectory (root </> "src") $
-          resolveMounts ["."] `shouldReturn` Right [Mount (root </> "src") "/workspace/src" ReadWrite]
+          resolveMounts homes ["."] `shouldReturn` Right [Mount (root </> "src") "/workspace/src" ReadWrite]
 
     it "rejects a missing path" $
       inProject $ \_ ->
-        resolveMounts ["nope"] `shouldReturn` Left (MountSourceMissing "nope")
+        resolveMounts homes ["nope"] `shouldReturn` Left (MountSourceMissing "nope")
 
   describe "mergeMounts" $ do
     let code = Mount "/a/code" "/workspace/code" ReadWrite
@@ -73,6 +73,31 @@ spec = do
 
     it "replaces it with force, keeping the rest" $
       mergeMounts True [code, docs] [other] `shouldBe` Right [docs, other]
+
+  describe "expandHome" $
+    it "expands a leading ~ only" $ do
+      expandHome "/home/me" "~" `shouldBe` "/home/me"
+      expandHome "/home/me" "~/.gitconfig" `shouldBe` "/home/me/.gitconfig"
+      expandHome "/home/me" "a/~" `shouldBe` "a/~"
+
+  describe "resolveGlobals" $ do
+    it "rejects relative paths" $
+      resolveGlobals homes ["src"] `shouldReturn` Left (RelativeGlobalMount "src")
+
+    it "expands ~ with the home of each side" $
+      inProject $ \root ->
+        resolveGlobals (Homes root "/home/dev") ["~/src:~/code:ro"]
+          `shouldReturn` Right [Mount (root </> "src") "/home/dev/code" ReadOnly]
+
+  describe "effectiveMounts" $
+    it "lets a workspace mount win over a global one" $ do
+      let own = Mount "/a/code" "/workspace/code" ReadWrite
+          shadowed = Mount "/g/code" "/workspace/code" ReadOnly
+          extra = Mount "/g/bin" "/opt/bin" ReadOnly
+      effectiveMounts [own] [shadowed, extra] `shouldBe` [extra, own]
+
+homes :: Homes
+homes = Homes "/home/me" "/home/me"
 
 -- | Directorio temporal con src/assets y game/assets, usado como directorio actual.
 inProject :: (FilePath -> IO ()) -> IO ()
