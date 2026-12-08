@@ -1,0 +1,27 @@
+{-# LANGUAGE LambdaCase #-}
+
+module Workspaces.Error
+  ( WorkspaceError (..),
+    renderWorkspaceError,
+  )
+where
+
+import Data.Text (Text)
+
+-- | Errores de dominio. Cada caso lleva solo lo necesario para explicarlo.
+-- Los errores de Docker y de IO se suman cuando existan los módulos que los producen.
+data WorkspaceError
+  = EmptyWorkspaceName
+  | WorkspaceNameTooLong Text
+  | InvalidWorkspaceNameChars Text
+  | WorkspaceNameHyphenEdge Text
+  deriving (Eq, Show)
+
+-- | Texto para el usuario. El CLI siempre muestra mensajes en inglés.
+renderWorkspaceError :: WorkspaceError -> Text
+renderWorkspaceError = \case
+  EmptyWorkspaceName -> "workspace name cannot be empty"
+  WorkspaceNameTooLong n -> "workspace name is longer than 63 characters: " <> n
+  InvalidWorkspaceNameChars n ->
+    "workspace name may only contain lowercase letters, digits and hyphens: " <> n
+  WorkspaceNameHyphenEdge n -> "workspace name cannot start or end with a hyphen: " <> n

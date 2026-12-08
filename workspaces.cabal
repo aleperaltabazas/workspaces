@@ -11,6 +11,7 @@ build-type:     Simple
 library
   exposed-modules:
       Workspaces.Cli
+      Workspaces.Error
       Workspaces.Types
   other-modules:
       Paths_workspaces

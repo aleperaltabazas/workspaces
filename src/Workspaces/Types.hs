@@ -16,6 +16,7 @@ import Data.Char (isAsciiLower, isDigit)
 import Data.Text (Text)
 import qualified Data.Text as T
 import GHC.Generics (Generic)
+import Workspaces.Error (WorkspaceError (..), renderWorkspaceError)
 
 -- | Nombre de workspace, validado con reglas de hostname.
 -- El constructor no se exporta: la única forma de crear uno es 'workspaceName'.
@@ -23,12 +24,12 @@ newtype WorkspaceName = WorkspaceName Text
   deriving (Eq, Ord, Show)
 
 -- | Minúsculas, números y guiones; 1 a 63 caracteres; sin guion al inicio ni al final.
-workspaceName :: Text -> Either Text WorkspaceName
+workspaceName :: Text -> Either WorkspaceError WorkspaceName
 workspaceName t
-  | T.null t = Left "workspace name cannot be empty"
-  | T.length t > 63 = Left ("workspace name is longer than 63 characters: " <> t)
-  | not (T.all validChar t) = Left ("workspace name may only contain lowercase letters, digits and hyphens: " <> t)
-  | T.head t == '-' || T.last t == '-' = Left ("workspace name cannot start or end with a hyphen: " <> t)
+  | T.null t = Left EmptyWorkspaceName
+  | T.length t > 63 = Left (WorkspaceNameTooLong t)
+  | not (T.all validChar t) = Left (InvalidWorkspaceNameChars t)
+  | T.head t == '-' || T.last t == '-' = Left (WorkspaceNameHyphenEdge t)
   | otherwise = Right (WorkspaceName t)
   where
     validChar c = isAsciiLower c || isDigit c || c == '-'
@@ -42,7 +43,7 @@ instance ToJSON WorkspaceName where
 instance FromJSON WorkspaceName where
   parseJSON v = do
     t <- parseJSON v
-    either (fail . T.unpack) pure (workspaceName t)
+    either (fail . T.unpack . renderWorkspaceError) pure (workspaceName t)
 
 data AccessMode = ReadOnly | ReadWrite
   deriving (Eq, Show, Generic, ToJSON, FromJSON)

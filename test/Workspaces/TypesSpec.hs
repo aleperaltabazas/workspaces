@@ -1,9 +1,10 @@
 module Workspaces.TypesSpec (spec) where
 
 import Data.Aeson (decode, encode)
-import Data.Either (isLeft, isRight)
+import Data.Either (isRight)
 import qualified Data.Text as T
 import Test.Hspec
+import Workspaces.Error (WorkspaceError (..))
 import Workspaces.Types
 
 spec :: Spec
@@ -18,25 +19,25 @@ spec = do
       workspaceName (T.replicate 63 "a") `shouldSatisfy` isRight
 
     it "rejects an empty name" $
-      workspaceName "" `shouldSatisfy` isLeft
+      workspaceName "" `shouldBe` Left EmptyWorkspaceName
 
     it "rejects more than 63 characters" $
-      workspaceName (T.replicate 64 "a") `shouldSatisfy` isLeft
+      workspaceName (T.replicate 64 "a") `shouldBe` Left (WorkspaceNameTooLong (T.replicate 64 "a"))
 
     it "rejects uppercase letters" $
-      workspaceName "My-Game" `shouldSatisfy` isLeft
+      workspaceName "My-Game" `shouldBe` Left (InvalidWorkspaceNameChars "My-Game")
 
     it "rejects underscores" $
-      workspaceName "my_game" `shouldSatisfy` isLeft
+      workspaceName "my_game" `shouldBe` Left (InvalidWorkspaceNameChars "my_game")
 
     it "rejects non-ASCII characters" $
-      workspaceName "gäme" `shouldSatisfy` isLeft
+      workspaceName "gäme" `shouldBe` Left (InvalidWorkspaceNameChars "gäme")
 
     it "rejects a leading hyphen" $
-      workspaceName "-game" `shouldSatisfy` isLeft
+      workspaceName "-game" `shouldBe` Left (WorkspaceNameHyphenEdge "-game")
 
     it "rejects a trailing hyphen" $
-      workspaceName "game-" `shouldSatisfy` isLeft
+      workspaceName "game-" `shouldBe` Left (WorkspaceNameHyphenEdge "game-")
 
     it "keeps the name it was given" $
       fmap unWorkspaceName (workspaceName "my-game") `shouldBe` Right "my-game"
@@ -50,4 +51,4 @@ spec = do
 
 -- Only for tests: the names used here are known to be valid.
 mkName :: T.Text -> WorkspaceName
-mkName t = either (error . T.unpack) id (workspaceName t)
+mkName t = either (error . show) id (workspaceName t)
