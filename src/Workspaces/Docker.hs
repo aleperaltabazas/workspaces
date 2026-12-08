@@ -1,0 +1,70 @@
+module Workspaces.Docker
+  ( createArgs,
+    mountArg,
+    runDocker,
+    ContainerStatus (..),
+    containerStatus,
+    parseRunning,
+  )
+where
+
+import Control.Exception (IOException, try)
+import qualified Data.Text as T
+import System.Exit (ExitCode (..))
+import System.Process (readProcessWithExitCode)
+import Workspaces.Error (WorkspaceError (..))
+import Workspaces.Types
+
+-- | Argumentos de `docker create` para un workspace. Función pura: no ejecuta nada.
+-- El container corre `sleep infinity` con init, para que `ws stop` sea rápido.
+createArgs :: Workspace -> [String]
+createArgs ws =
+  [ "create",
+    "--init",
+    "--name", n,
+    "--hostname", n
+  ]
+    ++ concatMap (\m -> ["--mount", mountArg m]) ws.mounts
+    ++ [T.unpack ws.image, "sleep", "infinity"]
+  where
+    n = T.unpack (unWorkspaceName ws.name)
+
+-- | Valor de `--mount` para un bind mount. Usamos `--mount` en vez de `-v`
+-- porque su sintaxis no depende del orden de los campos con ':'.
+mountArg :: Mount -> String
+mountArg m =
+  "type=bind,source=" ++ m.hostPath ++ ",target=" ++ m.containerPath ++ readOnlyFlag
+  where
+    readOnlyFlag = case m.accessMode of
+      ReadOnly -> ",readonly"
+      ReadWrite -> ""
+
+-- | Ejecuta `docker` con los argumentos dados y devuelve stdout.
+-- Si el binario no existe o falla, devuelve un error del dominio.
+runDocker :: [String] -> IO (Either WorkspaceError String)
+runDocker args = do
+  r <- try (readProcessWithExitCode "docker" args "")
+  pure $ case r of
+    Left e -> Left (DockerUnavailable (T.pack (show (e :: IOException))))
+    Right (ExitSuccess, out, _) -> Right out
+    Right (ExitFailure code, _, err) ->
+      Left (DockerFailed (T.pack (unwords args)) code (T.pack err))
+
+data ContainerStatus = Running | NotRunning | NoContainer
+  deriving (Eq, Show)
+
+-- | Estado del container de un workspace, según `docker container inspect`.
+containerStatus :: WorkspaceName -> IO (Either WorkspaceError ContainerStatus)
+containerStatus n = do
+  r <- runDocker ["container", "inspect", "--format", "{{.State.Running}}", T.unpack (unWorkspaceName n)]
+  pure $ case r of
+    Right out -> Right (parseRunning out)
+    Left (DockerFailed _ _ err)
+      | "No such" `T.isInfixOf` err -> Right NoContainer
+    Left e -> Left e
+
+-- | Interpreta la salida de `{{.State.Running}}`.
+parseRunning :: String -> ContainerStatus
+parseRunning out = case T.strip (T.pack out) of
+  "true" -> Running
+  _ -> NotRunning

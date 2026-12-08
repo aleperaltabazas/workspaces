@@ -10,7 +10,6 @@ import Data.Text (Text)
 import qualified Data.Text as T
 
 -- | Errores de dominio. Cada caso lleva solo lo necesario para explicarlo.
--- Los errores de Docker y de IO se suman cuando existan los módulos que los producen.
 data WorkspaceError
   = EmptyWorkspaceName
   | WorkspaceNameTooLong Text
@@ -19,6 +18,8 @@ data WorkspaceError
   | WorkspaceNotFound Text
   | WorkspaceAlreadyExists Text
   | StateCorrupt FilePath Text
+  | DockerUnavailable Text
+  | DockerFailed Text Int Text -- ^ comando, código de salida, stderr
   deriving (Eq, Show)
 
 -- | Texto para el usuario. El CLI siempre muestra mensajes en inglés.
@@ -33,3 +34,6 @@ renderWorkspaceError = \case
   WorkspaceAlreadyExists n -> "a workspace named " <> n <> " already exists"
   StateCorrupt path reason ->
     "state file " <> T.pack path <> " is corrupt: " <> reason
+  DockerUnavailable reason -> "could not run docker: " <> reason
+  DockerFailed cmd code err ->
+    "docker " <> cmd <> " failed (exit " <> T.pack (show code) <> "): " <> T.strip err
