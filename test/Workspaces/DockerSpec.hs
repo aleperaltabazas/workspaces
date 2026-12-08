@@ -34,12 +34,16 @@ spec = do
       mountArg assets `shouldBe` "type=bind,source=/home/me/assets,target=/workspace/assets,readonly"
 
   describe "execArgs" $ do
-    it "asks for a TTY when attached to a terminal" $
-      execArgs True (mkWs "my-game" []).name ["bash"]
-        `shouldBe` ["exec", "-i", "-t", "my-game", "bash"]
+    it "asks for a TTY with colors when attached to a terminal" $
+      execArgs True (Just "truecolor") (mkWs "my-game" []).name ["bash"]
+        `shouldBe` ["exec", "-i", "-t", "-e", "TERM=xterm-256color", "-e", "COLORTERM=truecolor", "my-game", "bash"]
+
+    it "omits COLORTERM when the host does not define it" $
+      execArgs True Nothing (mkWs "my-game" []).name ["bash"]
+        `shouldBe` ["exec", "-i", "-t", "-e", "TERM=xterm-256color", "my-game", "bash"]
 
     it "only keeps stdin open without a terminal" $
-      execArgs False (mkWs "my-game" []).name ["bash", "-lc", "ls -la"]
+      execArgs False (Just "truecolor") (mkWs "my-game" []).name ["bash", "-lc", "ls -la"]
         `shouldBe` ["exec", "-i", "my-game", "bash", "-lc", "ls -la"]
 
   describe "parseRunning" $ do

@@ -7,6 +7,7 @@ where
 import Control.Monad (unless)
 import Control.Monad.IO.Class (liftIO)
 import qualified Data.Text as T
+import System.Environment (lookupEnv)
 import System.Exit (exitWith)
 import System.IO (hIsTerminalDevice, stdin)
 import Workspaces.Docker (ContainerStatus (..), attachDocker, containerStatus, execArgs)
@@ -24,5 +25,6 @@ execInWorkspace input cmd = do
   status <- orThrowIO (containerStatus ws.name)
   unless (status == Running) $ orThrow (Left (WorkspaceNotRunning input))
   isTerminal <- liftIO (hIsTerminalDevice stdin)
-  code <- orThrowIO (attachDocker (execArgs isTerminal ws.name cmd))
+  colorTerm <- liftIO (lookupEnv "COLORTERM")
+  code <- orThrowIO (attachDocker (execArgs isTerminal colorTerm ws.name cmd))
   liftIO (exitWith code)

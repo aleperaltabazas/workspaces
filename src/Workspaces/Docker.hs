@@ -71,10 +71,18 @@ parseRunning out = case T.strip (T.pack out) of
   "true" -> Running
   _ -> NotRunning
 
--- | Argumentos de `docker exec`. Con terminal se pide además un TTY.
-execArgs :: Bool -> WorkspaceName -> [String] -> [String]
-execArgs isTerminal n cmd =
-  ["exec", "-i"] ++ ["-t" | isTerminal] ++ [T.unpack (unWorkspaceName n)] ++ cmd
+-- | Argumentos de `docker exec`. Con terminal se pide además un TTY y se habilitan los colores.
+-- TERM va fijo porque el container puede no conocer el del host (kitty, alacritty, etc.).
+-- El segundo argumento es el COLORTERM del host.
+execArgs :: Bool -> Maybe String -> WorkspaceName -> [String] -> [String]
+execArgs isTerminal colorTerm n cmd =
+  ["exec", "-i"] ++ terminalArgs ++ [T.unpack (unWorkspaceName n)] ++ cmd
+  where
+    terminalArgs
+      | isTerminal =
+          ["-t", "-e", "TERM=xterm-256color"]
+            ++ concat [["-e", "COLORTERM=" ++ value] | Just value <- [colorTerm]]
+      | otherwise = []
 
 -- | Como 'runDocker', pero conectado a la terminal del usuario: no captura nada.
 -- Devuelve el código de salida del comando.
