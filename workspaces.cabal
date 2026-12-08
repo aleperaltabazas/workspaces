@@ -23,6 +23,7 @@ library
       Workspaces.Docker
       Workspaces.Error
       Workspaces.Image
+      Workspaces.Mounts
       Workspaces.Options
       Workspaces.Run
       Workspaces.State
@@ -89,6 +90,7 @@ test-suite workspaces-test
   other-modules:
       Workspaces.DockerSpec
       Workspaces.ImageSpec
+      Workspaces.MountsSpec
       Workspaces.StateSpec
       Workspaces.StoreSpec
       Workspaces.TypesSpec

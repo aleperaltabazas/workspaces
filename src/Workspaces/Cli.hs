@@ -21,7 +21,7 @@ import Workspaces.Options (makeInfo, parseArgs)
 import Workspaces.Run (Run, runWithContext)
 
 data Command
-  = New T.Text [FilePath]
+  = New T.Text [String]
   | Ls
   | Rm T.Text
   | Start T.Text
@@ -46,7 +46,7 @@ parser = subparser (newCmd <> lsCmd <> rmCmd <> startCmd <> stopCmd <> psCmd <> 
     psCmd = command "ps" (makeInfo "List running workspaces" (pure Ps))
     bashCmd = command "bash" (makeInfo "Open a shell inside a workspace" bashP)
     runCmd = command "run" (makeInfo "Run a command line inside a workspace" runP)
-    newP = New <$> strArgument (metavar "NAME") <*> many (strArgument (metavar "PATH"))
+    newP = New <$> strArgument (metavar "NAME") <*> many (strArgument (metavar "PATH[:DEST][:ro|rw]"))
     rmP = Rm <$> strArgument (metavar "NAME")
     startP = Start <$> strArgument (metavar "NAME")
     stopP = Stop <$> strArgument (metavar "NAME")
@@ -62,7 +62,7 @@ run = do
 
 dispatch :: Command -> Run ()
 dispatch = \case
-  New n paths -> Cmd.New.run n paths
+  New n specs -> Cmd.New.run n specs
   Ls -> Cmd.Ls.run
   Rm n -> Cmd.Rm.run n
   Start n -> Cmd.Start.run n

@@ -21,6 +21,10 @@ data WorkspaceError
   | WorkspaceRunning Text
   | WorkspaceNotRunning Text
   | StateCorrupt FilePath Text
+  | InvalidMountSpec Text
+  | MountSourceMissing FilePath
+  | MountHasComma FilePath
+  | MountCollision FilePath FilePath FilePath -- ^ los dos paths del host y el destino repetido
   | DockerUnavailable Text
   | DockerFailed Text Int Text -- ^ comando, código de salida, stderr
   deriving (Eq, Show)
@@ -41,6 +45,12 @@ renderWorkspaceError = \case
   WorkspaceNotRunning n -> "workspace " <> n <> " is not running; start it first"
   StateCorrupt path reason ->
     "state file " <> T.pack path <> " is corrupt: " <> reason
+  InvalidMountSpec spec -> "invalid mount " <> spec <> "; expected PATH[:DEST][:ro|rw]"
+  MountSourceMissing path -> "path does not exist: " <> T.pack path
+  MountHasComma path -> "mount paths cannot contain commas: " <> T.pack path
+  MountCollision first second dest ->
+    T.pack first <> " and " <> T.pack second <> " would both mount at " <> T.pack dest
+      <> "; set a destination with PATH:DEST"
   DockerUnavailable reason -> "could not run docker: " <> reason
   DockerFailed cmd code err ->
     "docker " <> cmd <> " failed (exit " <> T.pack (show code) <> "): " <> T.strip err
