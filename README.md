@@ -170,6 +170,6 @@ stack build
 stack test
 ```
 
-To publish a release, bump `version` in `package.yaml`, push, and run the
-**Release** workflow from the Actions tab. It tags `v<version>` and attaches the
-binary.
+To publish a release, run the **Release** workflow from the Actions tab and give
+it the version, such as `1.2.0`. It tests and builds, commits the version bump,
+tags `v1.2.0` and publishes the release with the binary attached.
