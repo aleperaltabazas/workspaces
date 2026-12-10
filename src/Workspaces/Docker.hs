@@ -27,20 +27,21 @@ createArgs ws =
     "--name", n,
     "--hostname", n
   ]
-    ++ concatMap (\m -> ["--mount", mountArg m]) (effectiveMounts ws.mounts ws.globals)
+    ++ concat [["--mount", arg] | m <- effectiveMounts ws.mounts ws.globals, Just arg <- [mountArg m]]
     ++ [T.unpack ws.image, "sleep", "infinity"]
   where
     n = T.unpack (unWorkspaceName ws.name)
 
 -- | Valor de `--mount` para un bind mount. Usamos `--mount` en vez de `-v`
 -- porque su sintaxis no depende del orden de los campos con ':'.
-mountArg :: Mount -> String
-mountArg m =
-  "type=bind,source=" ++ m.hostPath ++ ",target=" ++ m.containerPath ++ readOnlyFlag
+-- Los mounts 'Copy' no son bind mounts: no tienen argumento.
+mountArg :: Mount -> Maybe String
+mountArg m = case m.accessMode of
+  ReadWrite -> Just base
+  ReadOnly -> Just (base ++ ",readonly")
+  Copy -> Nothing
   where
-    readOnlyFlag = case m.accessMode of
-      ReadOnly -> ",readonly"
-      ReadWrite -> ""
+    base = "type=bind,source=" ++ m.hostPath ++ ",target=" ++ m.containerPath
 
 -- | Ejecuta `docker` con los argumentos dados y devuelve stdout.
 -- Si el binario no existe o falla, devuelve un error del dominio.

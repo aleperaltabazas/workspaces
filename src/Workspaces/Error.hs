@@ -55,7 +55,7 @@ renderWorkspaceError = \case
   ConfigInvalid path reason -> "config file " <> T.pack path <> " is invalid: " <> reason
   RelativeGlobalMount path ->
     "global mounts need an absolute path or one starting with ~: " <> T.pack path
-  InvalidMountSpec spec -> "invalid mount " <> spec <> "; expected PATH[:DEST][:ro|rw]"
+  InvalidMountSpec spec -> "invalid mount " <> spec <> "; expected PATH[:DEST][:ro|rw|copy]"
   MountSourceMissing path -> "path does not exist: " <> T.pack path
   MountHasComma path -> "mount paths cannot contain commas: " <> T.pack path
   MountCollision first second dest ->

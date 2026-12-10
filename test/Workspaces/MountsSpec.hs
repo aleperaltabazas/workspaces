@@ -15,6 +15,10 @@ spec = do
     it "reads a bare path as read-write" $
       parseMountSpec "src" `shouldBe` Right (MountSpec "src" Nothing ReadWrite)
 
+    it "reads the copy mode" $ do
+      parseMountSpec "f:copy" `shouldBe` Right (MountSpec "f" Nothing Copy)
+      parseMountSpec "f:~/.gitconfig:copy" `shouldBe` Right (MountSpec "f" (Just "~/.gitconfig") Copy)
+
     it "reads a destination, a mode, or both" $ do
       parseMountSpec "src:code" `shouldBe` Right (MountSpec "src" (Just "code") ReadWrite)
       parseMountSpec "src:ro" `shouldBe` Right (MountSpec "src" Nothing ReadOnly)

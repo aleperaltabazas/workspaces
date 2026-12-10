@@ -45,7 +45,8 @@ instance FromJSON WorkspaceName where
     t <- parseJSON v
     either (fail . T.unpack . renderWorkspaceError) pure (workspaceName t)
 
-data AccessMode = ReadOnly | ReadWrite
+-- | 'Copy' no es un bind mount: el contenido se copia al container en cada start.
+data AccessMode = ReadOnly | ReadWrite | Copy
   deriving (Eq, Show, Generic, ToJSON, FromJSON)
 
 data Mount = Mount

@@ -22,6 +22,7 @@ library
       Workspaces.Command.Start
       Workspaces.Command.Stop
       Workspaces.Config
+      Workspaces.Copy
       Workspaces.Docker
       Workspaces.Error
       Workspaces.Image
@@ -94,6 +95,7 @@ test-suite workspaces-test
   main-is: Spec.hs
   other-modules:
       Workspaces.ConfigSpec
+      Workspaces.CopySpec
       Workspaces.DockerSpec
       Workspaces.ImageSpec
       Workspaces.MountsSpec

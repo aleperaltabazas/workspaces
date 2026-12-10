@@ -26,12 +26,23 @@ spec = do
                      "ubuntu:24.04", "sleep", "infinity"
                    ]
 
+    it "leaves copy mounts out: they are not bind mounts" $
+      createArgs (mkWs "my-game" [notes])
+        `shouldBe` [ "create", "--init",
+                     "--name", "my-game",
+                     "--hostname", "my-game",
+                     "ubuntu:24.04", "sleep", "infinity"
+                   ]
+
   describe "mountArg" $ do
+    it "has no argument for copy mounts" $
+      mountArg notes `shouldBe` Nothing
+
     it "marks read-write mounts without readonly" $
-      mountArg code `shouldBe` "type=bind,source=/home/me/code,target=/workspace/code"
+      mountArg code `shouldBe` Just "type=bind,source=/home/me/code,target=/workspace/code"
 
     it "marks read-only mounts with readonly" $
-      mountArg assets `shouldBe` "type=bind,source=/home/me/assets,target=/workspace/assets,readonly"
+      mountArg assets `shouldBe` Just "type=bind,source=/home/me/assets,target=/workspace/assets,readonly"
 
   describe "execArgs" $ do
     it "asks for a TTY with colors when attached to a terminal" $
@@ -53,8 +64,9 @@ spec = do
     it "reads false as not running" $
       parseRunning "false\n" `shouldBe` NotRunning
 
-code, assets :: Mount
+code, assets, notes :: Mount
 code = Mount {hostPath = "/home/me/code", containerPath = "/workspace/code", accessMode = ReadWrite}
+notes = Mount {hostPath = "/home/me/.gitconfig", containerPath = "/home/me/.gitconfig", accessMode = Copy}
 assets = Mount {hostPath = "/home/me/assets", containerPath = "/workspace/assets", accessMode = ReadOnly}
 
 mkWs :: T.Text -> [Mount] -> Workspace

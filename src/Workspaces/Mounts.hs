@@ -24,7 +24,7 @@ import System.FilePath (isAbsolute, joinPath, splitDirectories, takeFileName, (<
 import Workspaces.Error (WorkspaceError (..))
 import Workspaces.Types
 
--- | Un mount tal como lo escribe el usuario: PATH[:DEST][:ro|rw].
+-- | Un mount tal como lo escribe el usuario: PATH[:DEST][:ro|rw|copy].
 data MountSpec = MountSpec
   { source :: FilePath,
     destination :: Maybe FilePath,
@@ -52,6 +52,7 @@ parseMountSpec raw = case T.unpack <$> T.splitOn ":" (T.pack raw) of
     accessModeFrom = \case
       "ro" -> Just ReadOnly
       "rw" -> Just ReadWrite
+      "copy" -> Just Copy
       _ -> Nothing
 
 -- | Destino dentro del container. Sin DEST es /workspace/<nombre>; un DEST relativo

@@ -49,7 +49,7 @@ parser = subparser (newCmd <> lsCmd <> rmCmd <> startCmd <> stopCmd <> psCmd <> 
     bashCmd = command "bash" (makeInfo "Open a shell inside a workspace" bashP)
     runCmd = command "run" (makeInfo "Run a command line inside a workspace" runP)
     mountCmd = command "mount" (makeInfo "Add mounts to a stopped workspace" mountP)
-    newP = New <$> strArgument (metavar "NAME") <*> many (strArgument (metavar "PATH[:DEST][:ro|rw]"))
+    newP = New <$> strArgument (metavar "NAME") <*> many (strArgument (metavar "PATH[:DEST][:ro|rw|copy]"))
     rmP = Rm <$> strArgument (metavar "NAME")
     startP = Start <$> strArgument (metavar "NAME")
     stopP = Stop <$> strArgument (metavar "NAME")
@@ -59,7 +59,7 @@ parser = subparser (newCmd <> lsCmd <> rmCmd <> startCmd <> stopCmd <> psCmd <> 
       Mount
         <$> switch (short 'f' <> long "force" <> help "Replace mounts that use the same destination")
         <*> strArgument (metavar "NAME")
-        <*> some (strArgument (metavar "PATH[:DEST][:ro|rw]"))
+        <*> some (strArgument (metavar "PATH[:DEST][:ro|rw|copy]"))
 
 run :: IO ()
 run = do
