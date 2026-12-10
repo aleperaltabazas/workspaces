@@ -21,6 +21,9 @@ library
       Workspaces.Command.Run
       Workspaces.Command.Start
       Workspaces.Command.Stop
+      Workspaces.Command.TemplateLs
+      Workspaces.Command.TemplateNew
+      Workspaces.Command.TemplateRm
       Workspaces.Config
       Workspaces.Copy
       Workspaces.Docker
@@ -32,6 +35,7 @@ library
       Workspaces.Run
       Workspaces.State
       Workspaces.Store
+      Workspaces.Template
       Workspaces.Types
   other-modules:
       Paths_workspaces
@@ -101,6 +105,7 @@ test-suite workspaces-test
       Workspaces.MountsSpec
       Workspaces.StateSpec
       Workspaces.StoreSpec
+      Workspaces.TemplateSpec
       Workspaces.TypesSpec
       Paths_workspaces
   hs-source-dirs:

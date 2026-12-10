@@ -17,12 +17,15 @@ import qualified Workspaces.Command.Rm as Cmd.Rm
 import qualified Workspaces.Command.Run as Cmd.Run
 import qualified Workspaces.Command.Start as Cmd.Start
 import qualified Workspaces.Command.Stop as Cmd.Stop
+import qualified Workspaces.Command.TemplateLs as Cmd.TemplateLs
+import qualified Workspaces.Command.TemplateNew as Cmd.TemplateNew
+import qualified Workspaces.Command.TemplateRm as Cmd.TemplateRm
 import Workspaces.Error (WorkspaceError, renderWorkspaceError)
 import Workspaces.Options (makeInfo, parseArgs)
 import Workspaces.Run (Run, runWithContext)
 
 data Command
-  = New T.Text [String]
+  = New T.Text (Maybe T.Text) [String]
   | Ls
   | Rm T.Text
   | Start T.Text
@@ -31,10 +34,13 @@ data Command
   | Bash T.Text
   | Exec T.Text String
   | Mount Bool T.Text [String]
+  | TemplateNew T.Text (Maybe T.Text) FilePath
+  | TemplateLs
+  | TemplateRm T.Text
 
 -- | Sin --help propio: parseArgs lo agrega.
 parser :: Parser Command
-parser = subparser (newCmd <> lsCmd <> rmCmd <> startCmd <> stopCmd <> psCmd <> bashCmd <> runCmd <> mountCmd)
+parser = subparser (newCmd <> lsCmd <> rmCmd <> startCmd <> stopCmd <> psCmd <> bashCmd <> runCmd <> mountCmd <> templateCmd)
   where
     newCmd = command "new" (makeInfo "Create a workspace, mounting each PATH" newP)
     lsCmd =
@@ -49,7 +55,25 @@ parser = subparser (newCmd <> lsCmd <> rmCmd <> startCmd <> stopCmd <> psCmd <> 
     bashCmd = command "bash" (makeInfo "Open a shell inside a workspace" bashP)
     runCmd = command "run" (makeInfo "Run a command line inside a workspace" runP)
     mountCmd = command "mount" (makeInfo "Add mounts to a stopped workspace" mountP)
-    newP = New <$> strArgument (metavar "NAME") <*> many (strArgument (metavar "PATH[:DEST][:ro|rw|copy]"))
+    templateOption description =
+      optional (strOption (short 't' <> long "template" <> metavar "TEMPLATE" <> help description))
+    templateCmd = command "template" (makeInfo "Manage templates" templateP)
+    templateP =
+      subparser
+        ( command "new" (makeInfo "Build a template by running a script as root" templateNewP)
+            <> command "ls" (makeInfo "List templates" (pure TemplateLs))
+            <> command "rm" (makeInfo "Remove a template" (TemplateRm <$> strArgument (metavar "NAME")))
+        )
+    templateNewP =
+      TemplateNew
+        <$> strArgument (metavar "NAME")
+        <*> templateOption "Build on top of another template"
+        <*> strOption (long "script" <> metavar "FILE" <> help "Script that installs what the template needs")
+    newP =
+      New
+        <$> strArgument (metavar "NAME")
+        <*> templateOption "Start from a template"
+        <*> many (strArgument (metavar "PATH[:DEST][:ro|rw|copy]"))
     rmP = Rm <$> strArgument (metavar "NAME")
     startP = Start <$> strArgument (metavar "NAME")
     stopP = Stop <$> strArgument (metavar "NAME")
@@ -70,7 +94,7 @@ run = do
 
 dispatch :: Command -> Run ()
 dispatch = \case
-  New n specs -> Cmd.New.run n specs
+  New n template specs -> Cmd.New.run n template specs
   Ls -> Cmd.Ls.run
   Rm n -> Cmd.Rm.run n
   Start n -> Cmd.Start.run n
@@ -79,3 +103,6 @@ dispatch = \case
   Bash n -> Cmd.Bash.run n
   Exec n commandLine -> Cmd.Run.run n commandLine
   Mount force n specs -> Cmd.Mount.run force n specs
+  TemplateNew n parent script -> Cmd.TemplateNew.run n parent script
+  TemplateLs -> Cmd.TemplateLs.run
+  TemplateRm n -> Cmd.TemplateRm.run n

@@ -2,6 +2,7 @@ module Workspaces.Docker
   ( createArgs,
     mountArg,
     runDocker,
+    imageExists,
     attachDocker,
     execArgs,
     ContainerStatus (..),
@@ -53,6 +54,15 @@ runDocker args = do
     Right (ExitSuccess, out, _) -> Right out
     Right (ExitFailure code, _, err) ->
       Left (DockerFailed (T.pack (unwords args)) code (T.pack err))
+
+-- | Si hay una imagen con ese tag.
+imageExists :: String -> IO (Either WorkspaceError Bool)
+imageExists tag = do
+  r <- runDocker ["image", "inspect", tag]
+  pure $ case r of
+    Right _ -> Right True
+    Left (DockerFailed _ _ _) -> Right False
+    Left e -> Left e
 
 data ContainerStatus = Running | NotRunning | NoContainer
   deriving (Eq, Show)

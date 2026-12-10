@@ -23,6 +23,12 @@ data WorkspaceError
   | ContainerMissing Text
   | StateCorrupt FilePath Text
   | MountTaken FilePath FilePath -- ^ destino ocupado y el path del host que lo usa
+  | InvalidTemplateName Text
+  | TemplateAlreadyExists Text
+  | TemplateNotFound Text
+  | TemplateInUse Text [Text] -- ^ template y los workspaces que lo usan
+  | TemplateBuildFailed Text Int
+  | ScriptMissing FilePath
   | ConfigInvalid FilePath Text
   | RelativeGlobalMount FilePath
   | InvalidMountSpec Text
@@ -52,6 +58,14 @@ renderWorkspaceError = \case
     T.pack dest <> " is already mounted from " <> T.pack current <> "; use --force to replace it"
   StateCorrupt path reason ->
     "state file " <> T.pack path <> " is corrupt: " <> reason
+  InvalidTemplateName n ->
+    "invalid template name " <> n <> "; use lowercase letters, digits and hyphens"
+  TemplateAlreadyExists n -> "a template named " <> n <> " already exists; remove it first"
+  TemplateNotFound n -> "no template named " <> n
+  TemplateInUse n users -> "template " <> n <> " is used by: " <> T.intercalate ", " users
+  TemplateBuildFailed n code ->
+    "building template " <> n <> " failed (exit " <> T.pack (show code) <> ")"
+  ScriptMissing path -> "script does not exist: " <> T.pack path
   ConfigInvalid path reason -> "config file " <> T.pack path <> " is invalid: " <> reason
   RelativeGlobalMount path ->
     "global mounts need an absolute path or one starting with ~: " <> T.pack path

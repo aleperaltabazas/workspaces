@@ -1,6 +1,7 @@
 module Workspaces.Command.Common
   ( printWorkspace,
     execInWorkspace,
+    existingTemplate,
   )
 where
 
@@ -10,9 +11,10 @@ import qualified Data.Text as T
 import System.Environment (lookupEnv)
 import System.Exit (exitWith)
 import System.IO (hIsTerminalDevice, stdin)
-import Workspaces.Docker (ContainerStatus (..), attachDocker, containerStatus, execArgs)
+import Workspaces.Docker (ContainerStatus (..), attachDocker, containerStatus, execArgs, imageExists)
 import Workspaces.Error (WorkspaceError (..))
 import Workspaces.Run
+import Workspaces.Template (templateImage)
 import Workspaces.Types
 
 printWorkspace :: Workspace -> IO ()
@@ -28,3 +30,11 @@ execInWorkspace input cmd = do
   colorTerm <- liftIO (lookupEnv "COLORTERM")
   code <- orThrowIO (attachDocker (execArgs isTerminal colorTerm ws.name cmd))
   liftIO (exitWith code)
+
+-- | El tag de la imagen de un template, que tiene que existir.
+existingTemplate :: T.Text -> Run T.Text
+existingTemplate input = do
+  tag <- orThrow (templateImage input)
+  exists <- orThrowIO (imageExists (T.unpack tag))
+  unless exists $ orThrow (Left (TemplateNotFound input))
+  pure tag
