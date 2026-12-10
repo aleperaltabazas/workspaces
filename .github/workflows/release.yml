@@ -1,0 +1,63 @@
+name: Release
+
+# Run by hand from the Actions tab. The version comes from package.yaml:
+# bump it, push, and run this workflow to tag and publish v<version>.
+on:
+  workflow_dispatch:
+
+jobs:
+  release:
+    name: Build and release
+    # an older runner keeps the binary usable on distributions with an older glibc
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version and make sure it is new
+        id: version
+        run: |
+          TAG="v$(grep '^version:' package.yaml | awk '{print $2}')"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            echo "Tag $TAG already exists: bump the version in package.yaml" >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - uses: haskell-actions/setup@v2
+        id: setup
+        with:
+          ghc-version: '9.10.3'
+          enable-stack: true
+          stack-version: 'latest'
+
+      - name: Cache Stack
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.setup.outputs.stack-root }}
+            .stack-work
+          key: ${{ runner.os }}-stack-${{ hashFiles('stack.yaml.lock', 'package.yaml') }}
+          restore-keys: ${{ runner.os }}-stack-
+
+      - name: Test
+        run: stack test
+
+      - name: Build
+        run: |
+          mkdir -p dist
+          stack build --copy-bins --local-bin-path dist
+          mv dist/ws dist/ws-linux-x86_64
+          strip dist/ws-linux-x86_64
+          (cd dist && sha256sum ws-linux-x86_64 > ws-linux-x86_64.sha256)
+
+      - name: Tag and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "${{ steps.version.outputs.tag }}" \
+            --generate-notes
