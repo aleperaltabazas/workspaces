@@ -6,6 +6,7 @@
 module Workspaces.Terminal
   ( isInteractive,
     runPicker,
+    runPickerWith,
     -- * Exportado para los tests
     Style (..),
     Line (..),
@@ -30,7 +31,12 @@ isInteractive = (&&) <$> hIsTerminalDevice stdin <*> hIsTerminalDevice stdout
 -- | Muestra el picker y espera una elección. 'Nothing' si se cancela (Esc o Ctrl-C).
 -- Llamarlo solo si 'isInteractive'.
 runPicker :: String -> Picker -> IO (Maybe String)
-runPicker prompt picker = withRawInput $ bracket_ hideCursor showCursor $ do
+runPicker prompt = runPickerWith prompt (\_ -> pure Nothing)
+
+-- | Como 'runPicker', pero las opciones pueden depender de lo tipeado: cada vez que
+-- cambia el texto se llama a @source@ y, si devuelve @Just opciones@, reemplazan a las actuales.
+runPickerWith :: String -> (String -> IO (Maybe [String])) -> Picker -> IO (Maybe String)
+runPickerWith prompt source picker = withRawInput $ bracket_ hideCursor showCursor $ do
   rows <- maybe 24 (.height) <$> TS.size
   loop 0 picker {height = max 1 (min picker.height (rows - 3))}
   where
@@ -39,9 +45,14 @@ runPicker prompt picker = withRawInput $ bracket_ hideCursor showCursor $ do
       n <- draw drawn prompt p
       key <- readKey
       case step key p of
-        Continue p' -> loop n p'
+        Continue p' -> refresh p p' >>= loop n
         Chosen item -> finish n prompt (Just item) >> pure (Just item)
         Cancelled -> finish n prompt Nothing >> pure Nothing
+
+    refresh :: Picker -> Picker -> IO Picker
+    refresh before after
+      | after.query == before.query = pure after
+      | otherwise = maybe after (`setItems` after) <$> source after.query
 
 -- | Entrada sin eco, sin esperar el Enter y sin que Ctrl-C mate el programa
 -- (llega como la tecla '\ETX'). Restaura la terminal pase lo que pase.
