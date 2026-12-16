@@ -101,13 +101,21 @@ escape = do
         'O' -> arrow <$> getChar
         _ -> pure Nothing
 
--- | Consume una secuencia ESC [ ... hasta su byte final. Con modificadores,
--- como ESC [ 1 ; 5 A, los parámetros se descartan y queda la flecha.
+-- | Consume una secuencia ESC [ ... hasta su byte final.
+-- Las teclas especiales llegan como @ESC [ <parámetros> <letra>@, y la letra (el
+-- "final byte") dice cuál es. No tiene que ver con lo que dice la tecla: viene de los
+-- comandos de cursor de las terminales VT100, donde A sube, B baja, C avanza y D retrocede.
+-- Son las mismas secuencias que 'ansi-terminal' le manda a la terminal para mover el cursor.
+-- Con modificadores, como Ctrl+↑ = @ESC [ 1 ; 5 A@, los parámetros (@1;5@) se descartan
+-- y queda la flecha.
 csi :: IO (Maybe Key)
 csi = do
   c <- getChar
   if c >= '0' && c <= '?' then csi else pure (arrow c)
 
+-- | La letra final de @ESC [ <letra>@ (o de @ESC O <letra>@) convertida en tecla.
+-- Las que el picker no usa, como → (C) y ← (D), o Supr (@ESC [ 3 ~@), dan 'Nothing'
+-- y 'readKey' las ignora.
 arrow :: Char -> Maybe Key
 arrow = \case
   'A' -> Just KUp
