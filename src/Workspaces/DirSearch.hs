@@ -28,7 +28,7 @@ isPathQuery query = take 1 query `elem` ["/", "~"]
 -- @"/etc/ng"@ es @"/etc/"@ y @"/etc/"@ es @"/etc/"@.
 typedDir :: String -> FilePath
 typedDir "~" = "~/"
-typedDir query = fst (splitFileName query)
+typedDir query = fst $ splitFileName query
 
 -- | Los subdirectorios de un directorio, ordenados. Si no se puede leer, no hay ninguno.
 subdirs :: FilePath -> IO [FilePath]
@@ -50,7 +50,7 @@ relativeDirs depth root = ("./" :) <$> go depth ""
     entry level prefix name = do
       let path = prefix </> name
       below <- go (level - 1) path
-      pure ((path ++ "/") : below)
+      pure $ (path ++ "/") : below
 
 -- | El directorio que se está tipeando y sus subdirectorios (un nivel), escritos
 -- con el mismo prefijo que tipeó el usuario (@~/@ se conserva). Vacío si no existe.
@@ -61,5 +61,5 @@ absoluteDirs home query = do
   if exists
     then do
       names <- subdirs (expandHome home dir)
-      pure (dir : [dir ++ name ++ "/" | name <- names])
+      pure $ dir : [dir ++ name ++ "/" | name <- names]
     else pure []
