@@ -37,6 +37,7 @@ library
       Workspaces.State
       Workspaces.Store
       Workspaces.Template
+      Workspaces.Terminal
       Workspaces.Types
   other-modules:
       Paths_workspaces
@@ -50,6 +51,7 @@ library
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wpartial-fields -Wredundant-constraints
   build-depends:
       aeson
+    , ansi-terminal
     , base >=4.7 && <5
     , bytestring
     , containers
@@ -59,6 +61,7 @@ library
     , optparse-applicative
     , process
     , temporary
+    , terminal-size
     , text
     , transformers
     , unix
@@ -79,6 +82,7 @@ executable ws
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wpartial-fields -Wredundant-constraints -threaded
   build-depends:
       aeson
+    , ansi-terminal
     , base >=4.7 && <5
     , bytestring
     , containers
@@ -88,6 +92,7 @@ executable ws
     , optparse-applicative
     , process
     , temporary
+    , terminal-size
     , text
     , transformers
     , unix
@@ -108,6 +113,7 @@ test-suite workspaces-test
       Workspaces.StateSpec
       Workspaces.StoreSpec
       Workspaces.TemplateSpec
+      Workspaces.TerminalSpec
       Workspaces.TypesSpec
       Paths_workspaces
   hs-source-dirs:
@@ -122,6 +128,7 @@ test-suite workspaces-test
       hspec-discover:hspec-discover
   build-depends:
       aeson
+    , ansi-terminal
     , base >=4.7 && <5
     , bytestring
     , containers
@@ -132,6 +139,7 @@ test-suite workspaces-test
     , optparse-applicative
     , process
     , temporary
+    , terminal-size
     , text
     , transformers
     , unix
