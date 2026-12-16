@@ -63,8 +63,8 @@ withRawInput action = do
     ( do
         setTerminalAttributes stdInput saved Immediately
         hSetBuffering stdin buffering
-        forM_ inEnc (hSetEncoding stdin)
-        forM_ outEnc (hSetEncoding stdout)
+        forM_ inEnc $ hSetEncoding stdin
+        forM_ outEnc $ hSetEncoding stdout
     )
     action
 
@@ -77,14 +77,14 @@ readKey = handle (\(_ :: IOException) -> pure KCancel) $ do
   c <- getChar
   mkey <- case c of
     '\ESC' -> escape
-    '\r' -> pure (Just KEnter)
-    '\n' -> pure (Just KEnter)
-    '\DEL' -> pure (Just KBackspace)
-    '\b' -> pure (Just KBackspace)
-    '\ETX' -> pure (Just KCancel)
+    '\r' -> pure $ Just KEnter
+    '\n' -> pure $ Just KEnter
+    '\DEL' -> pure $ Just KBackspace
+    '\b' -> pure $ Just KBackspace
+    '\ETX' -> pure $ Just KCancel
     _
       | isControl c -> pure Nothing
-      | otherwise -> pure (Just (KChar c))
+      | otherwise -> pure $ Just (KChar c)
   maybe readKey pure mkey
 
 -- | Después de un ESC: si no llega nada enseguida era la tecla Esc; si llega algo,
@@ -93,7 +93,7 @@ escape :: IO (Maybe Key)
 escape = do
   more <- hWaitForInput stdin 50
   if not more
-    then pure (Just KCancel)
+    then pure $ Just KCancel
     else do
       c <- getChar
       case c of
@@ -111,7 +111,7 @@ escape = do
 csi :: IO (Maybe Key)
 csi = do
   c <- getChar
-  if c >= '0' && c <= '?' then csi else pure (arrow c)
+  if c >= '0' && c <= '?' then csi else pure $ arrow c
 
 -- | La letra final de @ESC [ <letra>@ (o de @ESC O <letra>@) convertida en tecla.
 -- Las que el picker no usa, como → (C) y ← (D), o Supr (@ESC [ 3 ~@), dan 'Nothing'
@@ -137,7 +137,7 @@ frame prompt p = header : body ++ position
   where
     header :: Line
     header
-      | p.searchable = Line Plain (prompt ++ " " ++ p.query ++ "▏")
+      | p.searchable = Line Plain $ prompt ++ " " ++ p.query ++ "▏"
       | otherwise = Line Plain prompt
     body :: [Line]
     body = case window p of
@@ -146,7 +146,7 @@ frame prompt p = header : body ++ position
     marker :: Bool -> String
     marker selected = if selected then "❯ " else "  "
     total :: Int
-    total = length (visible p)
+    total = length $ visible p
     position :: [Line]
     position = [Line Muted ("  " ++ show (p.cursor + 1) ++ "/" ++ show total) | total > p.height]
 
@@ -157,21 +157,21 @@ draw drawn prompt p = do
   cols <- maybe 80 (.width) <$> TS.size
   erase drawn
   let ls = frame prompt p
-  forM_ ls (putLine cols)
+  forM_ ls $ putLine cols
   hFlush stdout
-  pure (length ls)
+  pure $ length ls
 
 erase :: Int -> IO ()
 erase n = do
-  when (n > 0) (cursorUpLine n)
+  when (n > 0) $ cursorUpLine n
   clearFromCursorToScreenEnd
 
 -- | Una línea recortada al ancho de la terminal: si se partiera en dos,
 -- 'erase' contaría mal cuántas líneas subir.
 putLine :: Int -> Line -> IO ()
 putLine cols (Line style text) = do
-  setSGR (sgrFor style)
-  putStr (take (cols - 1) text)
+  setSGR $ sgrFor style
+  putStr $ take (cols - 1) text
   setSGR [Reset]
   putStr "\n"
 
@@ -189,5 +189,5 @@ finish drawn prompt answer = do
     setSGR [SetColor Foreground Vivid Green]
     putStr "✔"
     setSGR [Reset]
-    putStrLn (" " ++ prompt ++ " " ++ item)
+    putStrLn $ " " ++ prompt ++ " " ++ item
   hFlush stdout
