@@ -1,0 +1,185 @@
+{-# LANGUAGE LambdaCase #-}
+
+-- | Capa de IO de los pickers: modo raw, lectura de teclas y dibujo inline.
+-- No toma la pantalla completa: dibuja unas pocas líneas donde está el cursor,
+-- las redibuja en cada tecla y, al terminar, las reemplaza por una sola línea.
+module Workspaces.Terminal
+  ( isInteractive,
+    runPicker,
+    -- * Exportado para los tests
+    Style (..),
+    Line (..),
+    frame,
+  )
+where
+
+import Control.Exception (IOException, bracket_, handle)
+import Control.Monad (forM_, when)
+import Data.Char (isControl)
+import System.Console.ANSI
+import qualified System.Console.Terminal.Size as TS
+import System.IO
+import System.Posix.IO (stdInput)
+import System.Posix.Terminal
+import Workspaces.Picker
+
+-- | Los pickers necesitan una terminal de verdad en la entrada y en la salida.
+isInteractive :: IO Bool
+isInteractive = (&&) <$> hIsTerminalDevice stdin <*> hIsTerminalDevice stdout
+
+-- | Muestra el picker y espera una elección. 'Nothing' si se cancela (Esc o Ctrl-C).
+-- Llamarlo solo si 'isInteractive'.
+runPicker :: String -> Picker -> IO (Maybe String)
+runPicker prompt picker = withRawInput $ bracket_ hideCursor showCursor $ do
+  rows <- maybe 24 (.height) <$> TS.size
+  loop 0 picker {height = max 1 (min picker.height (rows - 3))}
+  where
+    loop :: Int -> Picker -> IO (Maybe String)
+    loop drawn p = do
+      n <- draw drawn prompt p
+      key <- readKey
+      case step key p of
+        Continue p' -> loop n p'
+        Chosen item -> finish n prompt (Just item) >> pure (Just item)
+        Cancelled -> finish n prompt Nothing >> pure Nothing
+
+-- | Entrada sin eco, sin esperar el Enter y sin que Ctrl-C mate el programa
+-- (llega como la tecla '\ETX'). Restaura la terminal pase lo que pase.
+withRawInput :: IO a -> IO a
+withRawInput action = do
+  saved <- getTerminalAttributes stdInput
+  buffering <- hGetBuffering stdin
+  inEnc <- hGetEncoding stdin
+  outEnc <- hGetEncoding stdout
+  let raw = foldl withoutMode saved [EnableEcho, ProcessInput, KeyboardInterrupts]
+  bracket_
+    ( do
+        setTerminalAttributes stdInput raw Immediately
+        hSetBuffering stdin NoBuffering
+        -- las flechas y los "✔" no dependen del locale
+        hSetEncoding stdin utf8
+        hSetEncoding stdout utf8
+    )
+    ( do
+        setTerminalAttributes stdInput saved Immediately
+        hSetBuffering stdin buffering
+        forM_ inEnc (hSetEncoding stdin)
+        forM_ outEnc (hSetEncoding stdout)
+    )
+    action
+
+-- * Teclas
+
+-- | Bloquea hasta la próxima tecla que el picker entienda; ignora el resto.
+-- Si la entrada se cierra, cuenta como cancelar.
+readKey :: IO Key
+readKey = handle (\(_ :: IOException) -> pure KCancel) $ do
+  c <- getChar
+  mkey <- case c of
+    '\ESC' -> escape
+    '\r' -> pure (Just KEnter)
+    '\n' -> pure (Just KEnter)
+    '\DEL' -> pure (Just KBackspace)
+    '\b' -> pure (Just KBackspace)
+    '\ETX' -> pure (Just KCancel)
+    _
+      | isControl c -> pure Nothing
+      | otherwise -> pure (Just (KChar c))
+  maybe readKey pure mkey
+
+-- | Después de un ESC: si no llega nada enseguida era la tecla Esc; si llega algo,
+-- es una secuencia (las flechas son ESC [ A y ESC [ B, o ESC O A y ESC O B).
+escape :: IO (Maybe Key)
+escape = do
+  more <- hWaitForInput stdin 50
+  if not more
+    then pure (Just KCancel)
+    else do
+      c <- getChar
+      case c of
+        '[' -> csi
+        'O' -> arrow <$> getChar
+        _ -> pure Nothing
+
+-- | Consume una secuencia ESC [ ... hasta su byte final. Con modificadores,
+-- como ESC [ 1 ; 5 A, los parámetros se descartan y queda la flecha.
+csi :: IO (Maybe Key)
+csi = do
+  c <- getChar
+  if c >= '0' && c <= '?' then csi else pure (arrow c)
+
+arrow :: Char -> Maybe Key
+arrow = \case
+  'A' -> Just KUp
+  'B' -> Just KDown
+  _ -> Nothing
+
+-- * Dibujo
+
+data Style = Plain | Highlight | Muted
+  deriving (Eq, Show)
+
+data Line = Line Style String
+  deriving (Eq, Show)
+
+-- | Las líneas del picker: el prompt (con lo tipeado, si se puede buscar), la ventana
+-- de opciones y, si hay más de las que entran, la posición del cursor.
+frame :: String -> Picker -> [Line]
+frame prompt p = header : body ++ position
+  where
+    header :: Line
+    header
+      | p.searchable = Line Plain (prompt ++ " " ++ p.query ++ "▏")
+      | otherwise = Line Plain prompt
+    body :: [Line]
+    body = case window p of
+      [] -> [Line Muted "  (no matches)"]
+      rows -> [Line (if selected then Highlight else Plain) (marker selected ++ item) | (selected, item) <- rows]
+    marker :: Bool -> String
+    marker selected = if selected then "❯ " else "  "
+    total :: Int
+    total = length (visible p)
+    position :: [Line]
+    position = [Line Muted ("  " ++ show (p.cursor + 1) ++ "/" ++ show total) | total > p.height]
+
+-- | Borra lo dibujado antes (@drawn@ líneas) y dibuja el cuadro actual.
+-- Devuelve cuántas líneas dibujó.
+draw :: Int -> String -> Picker -> IO Int
+draw drawn prompt p = do
+  cols <- maybe 80 (.width) <$> TS.size
+  erase drawn
+  let ls = frame prompt p
+  forM_ ls (putLine cols)
+  hFlush stdout
+  pure (length ls)
+
+erase :: Int -> IO ()
+erase n = do
+  when (n > 0) (cursorUpLine n)
+  clearFromCursorToScreenEnd
+
+-- | Una línea recortada al ancho de la terminal: si se partiera en dos,
+-- 'erase' contaría mal cuántas líneas subir.
+putLine :: Int -> Line -> IO ()
+putLine cols (Line style text) = do
+  setSGR (sgrFor style)
+  putStr (take (cols - 1) text)
+  setSGR [Reset]
+  putStr "\n"
+
+sgrFor :: Style -> [SGR]
+sgrFor = \case
+  Plain -> []
+  Highlight -> [SetColor Foreground Vivid Cyan]
+  Muted -> [SetConsoleIntensity FaintIntensity]
+
+-- | Reemplaza el picker por una línea con la respuesta (nada si se canceló).
+finish :: Int -> String -> Maybe String -> IO ()
+finish drawn prompt answer = do
+  erase drawn
+  forM_ answer $ \item -> do
+    setSGR [SetColor Foreground Vivid Green]
+    putStr "✔"
+    setSGR [Reset]
+    putStrLn (" " ++ prompt ++ " " ++ item)
+  hFlush stdout
