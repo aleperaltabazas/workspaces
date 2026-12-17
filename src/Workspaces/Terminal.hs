@@ -82,8 +82,12 @@ withRawInput action = do
   let raw = foldl withoutMode saved [EnableEcho, ProcessInput, KeyboardInterrupts]
   bracket_
     ( do
-        setTerminalAttributes stdInput raw Immediately
+        -- El orden importa. La primera vez que se cambia el modo de la terminal con
+        -- hSetBuffering, GHC se guarda cómo estaba para restaurarla al salir del programa.
+        -- Si antes ya la pusimos en raw, guarda ese estado como si fuera el original y
+        -- `ws` termina dejando la consola sin eco.
         hSetBuffering stdin NoBuffering
+        setTerminalAttributes stdInput raw Immediately
         -- las flechas y los "✔" no dependen del locale
         hSetEncoding stdin utf8
         hSetEncoding stdout utf8
