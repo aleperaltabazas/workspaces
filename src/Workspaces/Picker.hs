@@ -14,21 +14,15 @@ where
 
 import Data.Char (toLower)
 import Data.List (isInfixOf)
-
-data Key
-  = KUp
-  | KDown
-  | KEnter
-  | KCancel -- Esc o Ctrl-C
-  | KBackspace
-  | KChar Char
-  deriving (Eq, Show)
+import Workspaces.Editor (editText)
+import Workspaces.Key (Key (..))
 
 data Picker = Picker
   { items :: [String], -- todas las opciones, sin filtrar
     searchable :: Bool, -- si tipear filtra la lista (si no, las letras se ignoran)
     height :: Int, -- cuántas filas se muestran a la vez
     query :: String, -- lo tipeado hasta ahora
+    caret :: Int, -- dónde está el cursor dentro de 'query'
     cursor :: Int, -- índice dentro de la lista filtrada ('visible')
     offset :: Int -- primera fila de 'visible' que entra en la ventana
   }
@@ -49,6 +43,7 @@ newPicker isSearchable rows options =
       searchable = isSearchable,
       height = max 1 rows,
       query = "",
+      caret = 0,
       cursor = 0,
       offset = 0
     }
@@ -76,8 +71,10 @@ step key p = case key of
     [] -> Continue p -- no hay coincidencias: Enter no hace nada
   KUp -> Continue (move (-1) p)
   KDown -> Continue (move 1 p)
-  KChar c | p.searchable -> Continue (retype (p.query ++ [c]) p)
-  KBackspace | p.searchable -> Continue (retype (take (length p.query - 1) p.query) p)
+  _
+    | p.searchable,
+      Just (q, c) <- editText key p.query p.caret ->
+        Continue $ typing q c p
   _ -> Continue p
 
 -- | Mueve el cursor y lo hace dar la vuelta en los extremos.
@@ -89,9 +86,12 @@ move delta p
     n :: Int
     n = length (visible p)
 
--- | Cambia el filtro; como la lista cambia, el cursor vuelve al principio.
-retype :: String -> Picker -> Picker
-retype q p = p {query = q, cursor = 0, offset = 0}
+-- | Aplica el resultado de editar el filtro. Si cambió el texto, la lista cambia y el
+-- cursor vuelve al principio; si solo se movió el cursor del texto, la fila elegida se queda.
+typing :: String -> Int -> Picker -> Picker
+typing q c p
+  | q == p.query = p {caret = c}
+  | otherwise = p {query = q, caret = c, cursor = 0, offset = 0}
 
 -- | Desplaza la ventana lo justo para que el cursor quede dentro.
 scrollTo :: Picker -> Picker

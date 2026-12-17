@@ -28,8 +28,10 @@ library
       Workspaces.Copy
       Workspaces.DirSearch
       Workspaces.Docker
+      Workspaces.Editor
       Workspaces.Error
       Workspaces.Image
+      Workspaces.Key
       Workspaces.Mounts
       Workspaces.Options
       Workspaces.Picker
@@ -111,6 +113,7 @@ test-suite workspaces-test
       Workspaces.CopySpec
       Workspaces.DirSearchSpec
       Workspaces.DockerSpec
+      Workspaces.EditorSpec
       Workspaces.ImageSpec
       Workspaces.MountsSpec
       Workspaces.PickerSpec

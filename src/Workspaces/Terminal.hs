@@ -13,6 +13,7 @@ module Workspaces.Terminal
     Line (..),
     frame,
     textFrame,
+    csiKey,
   )
 where
 
@@ -109,13 +110,15 @@ readKey = handle (\(_ :: IOException) -> pure KCancel) $ do
     '\DEL' -> pure $ Just KBackspace
     '\b' -> pure $ Just KBackspace
     '\ETX' -> pure $ Just KCancel
+    '\SOH' -> pure $ Just KHome -- Ctrl-A
+    '\ENQ' -> pure $ Just KEnd -- Ctrl-E
     _
       | isControl c -> pure Nothing
       | otherwise -> pure $ Just (KChar c)
   maybe readKey pure mkey
 
 -- | Después de un ESC: si no llega nada enseguida era la tecla Esc; si llega algo,
--- es una secuencia (las flechas son ESC [ A y ESC [ B, o ESC O A y ESC O B).
+-- es una secuencia (las flechas son ESC [ A, B, C y D, o ESC O A, B, C y D).
 escape :: IO (Maybe Key)
 escape = do
   more <- hWaitForInput stdin 50
@@ -124,29 +127,44 @@ escape = do
     else do
       c <- getChar
       case c of
-        '[' -> csi
-        'O' -> arrow <$> getChar
+        '[' -> csi ""
+        'O' -> csiKey "" <$> getChar
         _ -> pure Nothing
 
--- | Consume una secuencia ESC [ ... hasta su byte final.
--- Las teclas especiales llegan como @ESC [ <parámetros> <letra>@, y la letra (el
--- "final byte") dice cuál es. No tiene que ver con lo que dice la tecla: viene de los
--- comandos de cursor de las terminales VT100, donde A sube, B baja, C avanza y D retrocede.
--- Son las mismas secuencias que 'ansi-terminal' le manda a la terminal para mover el cursor.
--- Con modificadores, como Ctrl+↑ = @ESC [ 1 ; 5 A@, los parámetros (@1;5@) se descartan
--- y queda la flecha.
-csi :: IO (Maybe Key)
-csi = do
+-- | Consume una secuencia ESC [ ... hasta su byte final y la traduce con 'csiKey'.
+csi :: String -> IO (Maybe Key)
+csi params = do
   c <- getChar
-  if c >= '0' && c <= '?' then csi else pure $ arrow c
+  if c >= '0' && c <= '?'
+    then csi (c : params) -- los parámetros se acumulan al revés
+    else pure $ csiKey (reverse params) c
 
--- | La letra final de @ESC [ <letra>@ (o de @ESC O <letra>@) convertida en tecla.
--- Las que el picker no usa, como → (C) y ← (D), o Supr (@ESC [ 3 ~@), dan 'Nothing'
--- y 'readKey' las ignora.
-arrow :: Char -> Maybe Key
-arrow = \case
+-- | Las teclas especiales llegan como @ESC [ <parámetros> <letra>@ (o @ESC O <letra>@).
+-- La letra (el "final byte") dice cuál es. No tiene que ver con lo que dice la tecla: viene
+-- de los comandos de cursor de las terminales VT100, donde A sube, B baja, C avanza y D
+-- retrocede; son las mismas secuencias que 'ansi-terminal' le manda a la terminal para
+-- mover el cursor. H y F son Inicio y Fin.
+--
+-- Algunas teclas usan la letra @~@ y el número va en los parámetros: @ESC [ 3 ~@ es Supr,
+-- @ESC [ 1 ~@ y @ESC [ 7 ~@ son Inicio, @ESC [ 4 ~@ y @ESC [ 8 ~@ son Fin (según la terminal).
+--
+-- Con modificadores, como Ctrl+↑ = @ESC [ 1 ; 5 A@, los parámetros (@1;5@) no cambian la
+-- tecla. Lo que el picker no usa (RePág, F5...) da 'Nothing' y 'readKey' lo ignora.
+csiKey :: String -> Char -> Maybe Key
+csiKey params final = case final of
   'A' -> Just KUp
   'B' -> Just KDown
+  'C' -> Just KRight
+  'D' -> Just KLeft
+  'H' -> Just KHome
+  'F' -> Just KEnd
+  '~' -> case takeWhile (/= ';') params of
+    "3" -> Just KDelete
+    "1" -> Just KHome
+    "7" -> Just KHome
+    "4" -> Just KEnd
+    "8" -> Just KEnd
+    _ -> Nothing
   _ -> Nothing
 
 -- * Dibujo
@@ -164,7 +182,7 @@ frame prompt p = header : body ++ position
   where
     header :: Line
     header
-      | p.searchable = Line Plain $ prompt ++ " " ++ p.query ++ "▏"
+      | p.searchable = Line Plain $ prompt ++ " " ++ withCaret p.caret p.query
       | otherwise = Line Plain prompt
     body :: [Line]
     body = case window p of
@@ -180,8 +198,15 @@ frame prompt p = header : body ++ position
 -- | La línea del prompt con lo tipeado y, si Enter fue rechazado, el motivo debajo.
 textFrame :: String -> TextInput -> [Line]
 textFrame prompt t =
-  Line Plain (prompt ++ " " ++ t.value ++ "▏")
+  Line Plain (prompt ++ " " ++ withCaret t.caret t.value)
     : [Line Danger ("  " ++ err) | Just err <- [t.problem]]
+
+-- | El texto con la barra del cursor en su posición.
+withCaret :: Int -> String -> String
+withCaret at text = before ++ "▏" ++ after
+  where
+    before, after :: String
+    (before, after) = splitAt at text
 
 -- | Borra lo dibujado antes (@drawn@ líneas) y dibuja las líneas dadas.
 -- Devuelve cuántas líneas dibujó.
