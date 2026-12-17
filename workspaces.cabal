@@ -26,9 +26,12 @@ library
       Workspaces.Command.TemplateRm
       Workspaces.Config
       Workspaces.Copy
+      Workspaces.DirSearch
       Workspaces.Docker
+      Workspaces.Editor
       Workspaces.Error
       Workspaces.Image
+      Workspaces.Key
       Workspaces.Mounts
       Workspaces.Options
       Workspaces.Picker
@@ -37,7 +40,10 @@ library
       Workspaces.State
       Workspaces.Store
       Workspaces.Template
+      Workspaces.Terminal
+      Workspaces.TextInput
       Workspaces.Types
+      Workspaces.Wizard
   other-modules:
       Paths_workspaces
   hs-source-dirs:
@@ -50,6 +56,7 @@ library
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wpartial-fields -Wredundant-constraints
   build-depends:
       aeson
+    , ansi-terminal
     , base >=4.7 && <5
     , bytestring
     , containers
@@ -59,6 +66,7 @@ library
     , optparse-applicative
     , process
     , temporary
+    , terminal-size
     , text
     , transformers
     , unix
@@ -79,6 +87,7 @@ executable ws
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wpartial-fields -Wredundant-constraints -threaded
   build-depends:
       aeson
+    , ansi-terminal
     , base >=4.7 && <5
     , bytestring
     , containers
@@ -88,6 +97,7 @@ executable ws
     , optparse-applicative
     , process
     , temporary
+    , terminal-size
     , text
     , transformers
     , unix
@@ -101,14 +111,19 @@ test-suite workspaces-test
   other-modules:
       Workspaces.ConfigSpec
       Workspaces.CopySpec
+      Workspaces.DirSearchSpec
       Workspaces.DockerSpec
+      Workspaces.EditorSpec
       Workspaces.ImageSpec
       Workspaces.MountsSpec
       Workspaces.PickerSpec
       Workspaces.StateSpec
       Workspaces.StoreSpec
       Workspaces.TemplateSpec
+      Workspaces.TerminalSpec
+      Workspaces.TextInputSpec
       Workspaces.TypesSpec
+      Workspaces.WizardSpec
       Paths_workspaces
   hs-source-dirs:
       test
@@ -122,6 +137,7 @@ test-suite workspaces-test
       hspec-discover:hspec-discover
   build-depends:
       aeson
+    , ansi-terminal
     , base >=4.7 && <5
     , bytestring
     , containers
@@ -132,6 +148,7 @@ test-suite workspaces-test
     , optparse-applicative
     , process
     , temporary
+    , terminal-size
     , text
     , transformers
     , unix

@@ -12,12 +12,22 @@ import Workspaces.Run
 import Workspaces.State (addWorkspace, findWorkspace)
 import Workspaces.Store (saveState)
 import Workspaces.Types
+import Workspaces.Wizard (Answers (..), runWizard)
+
+-- | Sin ningún argumento, un asistente pregunta nombre, template y mounts.
+-- Con un nombre, crea el workspace directamente (ver 'create').
+run :: Maybe T.Text -> Maybe T.Text -> [String] -> Run ()
+run Nothing Nothing [] = do
+  answers <- runWizard
+  create answers.chosenName answers.chosenTemplate answers.chosenMounts
+run Nothing _ _ = orThrow $ Left EmptyWorkspaceName
+run (Just input) template specs = create input template specs
 
 -- | Crea un workspace a partir de un template o de la imagen base (que construye si falta),
 -- crea el container y guarda el estado.
 -- Cada mount es PATH[:DEST][:ro|rw]; por defecto va a /workspace/<nombre>, en lectura y escritura.
-run :: T.Text -> Maybe T.Text -> [String] -> Run ()
-run input template specs = do
+create :: T.Text -> Maybe T.Text -> [String] -> Run ()
+create input template specs = do
   context <- ask
   n <- orThrow (workspaceName input)
   case findWorkspace n context.state of

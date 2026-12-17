@@ -19,6 +19,7 @@ ghc-options:
 dependencies:
   - base >= 4.7 && < 5
   - aeson
+  - ansi-terminal
   - bytestring
   - containers
   - directory
@@ -27,6 +28,7 @@ dependencies:
   - optparse-applicative
   - process
   - temporary
+  - terminal-size
   - text
   - transformers
   - unix
