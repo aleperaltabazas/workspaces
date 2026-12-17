@@ -35,6 +35,8 @@ data WorkspaceError
   | MountSourceMissing FilePath
   | MountHasComma FilePath
   | MountCollision FilePath FilePath FilePath -- ^ los dos paths del host y el destino repetido
+  | NotInteractive
+  | WizardCancelled
   | DockerUnavailable Text
   | DockerFailed Text Int Text -- ^ comando, código de salida, stderr
   deriving (Eq, Show)
@@ -75,6 +77,8 @@ renderWorkspaceError = \case
   MountCollision first second dest ->
     T.pack first <> " and " <> T.pack second <> " would both mount at " <> T.pack dest
       <> "; set a destination with PATH:DEST"
+  NotInteractive -> "ws new without a NAME asks questions, so it needs a terminal; pass a NAME instead"
+  WizardCancelled -> "cancelled"
   DockerUnavailable reason -> "could not run docker: " <> reason
   DockerFailed cmd code err ->
     "docker " <> cmd <> " failed (exit " <> T.pack (show code) <> "): " <> T.strip err

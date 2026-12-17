@@ -41,6 +41,7 @@ library
       Workspaces.Terminal
       Workspaces.TextInput
       Workspaces.Types
+      Workspaces.Wizard
   other-modules:
       Paths_workspaces
   hs-source-dirs:
@@ -119,6 +120,7 @@ test-suite workspaces-test
       Workspaces.TerminalSpec
       Workspaces.TextInputSpec
       Workspaces.TypesSpec
+      Workspaces.WizardSpec
       Paths_workspaces
   hs-source-dirs:
       test
