@@ -46,7 +46,8 @@ The first `ws new` builds the base image, so it takes a few minutes.
 
 Run `ws new` with no arguments to be asked instead: the name, the template (if you
 have any), and the mounts one by one. For mounts, type to filter the directories
-below the current one, or start with `/` or `~` to browse absolute paths; ↑/↓ move,
+below the current one (inside a git repository, what git ignores is left out), or
+start with `/` or `~` to browse absolute paths, where nothing is left out; ↑/↓ move,
 Enter picks, Esc cancels. Each mount asks for its mode (`rw`, `ro` or `copy`), and
 you finish the list with `(done)`. Before creating anything it prints the equivalent
 `ws new ...` command so you can repeat it without the questions. Mounts picked this
