@@ -44,6 +44,15 @@ ws stop my-game
 
 The first `ws new` builds the base image, so it takes a few minutes.
 
+Run `ws new` with no arguments to be asked instead: the name, the template (if you
+have any), and the mounts one by one. For mounts, type to filter the directories
+below the current one, or start with `/` or `~` to browse absolute paths; ↑/↓ move,
+Enter picks, Esc cancels. Each mount asks for its mode (`rw`, `ro` or `copy`), and
+you finish the list with `(done)`. Before creating anything it prints the equivalent
+`ws new ...` command so you can repeat it without the questions. Mounts picked this
+way go to the default destination, `/workspace/<folder>`; use the flags form to
+choose another.
+
 Inside the workspace you have your host username, UID and GID, and passwordless
 `sudo`. The base image is Ubuntu 24.04 with `git` and `curl`.
 
@@ -52,6 +61,7 @@ Inside the workspace you have your host username, UID and GID, and passwordless
 | Command | What it does |
 |---|---|
 | `ws new NAME [-t TEMPLATE] [MOUNT...]` | Create a workspace |
+| `ws new` | Create a workspace interactively (see below) |
 | `ws start NAME` | Start it |
 | `ws stop NAME` | Stop it |
 | `ws bash NAME` | Open a shell inside (must be running) |

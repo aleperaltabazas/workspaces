@@ -25,7 +25,7 @@ import Workspaces.Options (makeInfo, parseArgs)
 import Workspaces.Run (Run, runWithContext)
 
 data Command
-  = New T.Text (Maybe T.Text) [String]
+  = New (Maybe T.Text) (Maybe T.Text) [String]
   | Ls
   | Rm T.Text
   | Start T.Text
@@ -42,7 +42,7 @@ data Command
 parser :: Parser Command
 parser = subparser (newCmd <> lsCmd <> rmCmd <> startCmd <> stopCmd <> psCmd <> bashCmd <> runCmd <> mountCmd <> templateCmd)
   where
-    newCmd = command "new" (makeInfo "Create a workspace, mounting each PATH" newP)
+    newCmd = command "new" (makeInfo "Create a workspace, mounting each PATH. Without arguments, ask for everything interactively" newP)
     lsCmd =
       command "ls" (makeInfo "List workspaces" (pure Ls))
         <> command "list" (makeInfo "List workspaces" (pure Ls))
@@ -71,7 +71,7 @@ parser = subparser (newCmd <> lsCmd <> rmCmd <> startCmd <> stopCmd <> psCmd <> 
         <*> strOption (long "script" <> metavar "FILE" <> help "Script that installs what the template needs")
     newP =
       New
-        <$> strArgument (metavar "NAME")
+        <$> optional (strArgument (metavar "NAME"))
         <*> templateOption "Start from a template"
         <*> many (strArgument (metavar "PATH[:DEST][:ro|rw|copy]"))
     rmP = Rm <$> strArgument (metavar "NAME")
