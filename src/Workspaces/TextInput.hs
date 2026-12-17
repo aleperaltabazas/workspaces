@@ -8,10 +8,12 @@ module Workspaces.TextInput
   )
 where
 
-import Workspaces.Picker (Key (..))
+import Workspaces.Editor (editText)
+import Workspaces.Key (Key (..))
 
 data TextInput = TextInput
   { value :: String, -- lo tipeado hasta ahora
+    caret :: Int, -- dónde está el cursor dentro de 'value'
     problem :: Maybe String -- por qué se rechazó el último Enter, si pasó
   }
   deriving (Eq, Show)
@@ -25,16 +27,16 @@ data TextStep a
   deriving (Eq, Show)
 
 newTextInput :: TextInput
-newTextInput = TextInput {value = "", problem = Nothing}
+newTextInput = TextInput {value = "", caret = 0, problem = Nothing}
 
 -- | Enter solo termina si la validación acepta el texto; si no, queda el motivo
--- en 'problem' hasta la próxima tecla que modifique el texto.
+-- en 'problem' hasta la próxima tecla que modifique el texto (mover el cursor no lo borra).
 textStep :: (String -> Either String a) -> Key -> TextInput -> TextStep a
 textStep validate key t = case key of
   KCancel -> Aborted
   KEnter -> case validate t.value of
     Right a -> Submitted a
     Left err -> Editing $ t {problem = Just err}
-  KChar c -> Editing $ TextInput {value = t.value ++ [c], problem = Nothing}
-  KBackspace -> Editing $ TextInput {value = take (length t.value - 1) t.value, problem = Nothing}
-  _ -> Editing t
+  _ -> case editText key t.value t.caret of
+    Just (v, c) -> Editing $ TextInput {value = v, caret = c, problem = if v == t.value then t.problem else Nothing}
+    Nothing -> Editing t

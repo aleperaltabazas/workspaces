@@ -72,10 +72,35 @@ spec = do
       feed (KDown : KDown : typed "project" ++ [KEnter]) p `shouldBe` Chosen "my-workspace/project-1/"
 
     it "does nothing on Enter when nothing matches" $
-      feed (typed "zzz" ++ [KEnter]) p `shouldBe` Continue p {query = "zzz"}
+      feed (typed "zzz" ++ [KEnter]) p `shouldBe` Continue p {query = "zzz", caret = 3}
 
     it "does not move when nothing matches" $
-      feed (typed "zzz" ++ [KDown, KUp]) p `shouldBe` Continue p {query = "zzz"}
+      feed (typed "zzz" ++ [KDown, KUp]) p `shouldBe` Continue p {query = "zzz", caret = 3}
+
+  describe "search cursor" $ do
+    let p = newPicker True 5 paths
+
+    it "filters with the text edited in the middle" $
+      -- "pject-2" -> cursor after "p" -> insert "ro" -> "project-2"
+      visibleAfter (typed "pject-2" ++ replicate 6 KLeft ++ typed "ro") p
+        `shouldBe` Just ["my-workspace/project-2/", "my-workspace/project-2/subfolder/"]
+
+    it "deletes in the middle with Backspace and Delete" $ do
+      -- "project-12": Backspace before the last character removes the 1, not the 2
+      visibleAfter (typed "project-12" ++ [KLeft, KBackspace]) p
+        `shouldBe` Just ["my-workspace/project-2/", "my-workspace/project-2/subfolder/"]
+      -- "project-22": Delete on the first 2 leaves "project-2"
+      visibleAfter (typed "project-22" ++ [KLeft, KLeft, KDelete]) p
+        `shouldBe` Just ["my-workspace/project-2/", "my-workspace/project-2/subfolder/"]
+
+    it "keeps the selected row when only the cursor moves" $
+      feed (typed "project" ++ [KDown, KLeft, KLeft, KEnter]) p `shouldBe` Chosen "my-workspace/project-2/"
+
+    it "goes back to the first match when the text changes" $
+      feed (typed "project" ++ [KDown, KHome, KDelete, KChar 'p', KEnter]) p `shouldBe` Chosen "my-workspace/project-1/"
+
+    it "ignores the cursor keys when not searchable" $
+      visibleAfter [KLeft, KRight, KHome, KEnd, KDelete] (newPicker False 5 ["a", "b"]) `shouldBe` Just ["a", "b"]
 
   describe "setItems" $ do
     it "replaces the options and keeps what was typed" $ do
