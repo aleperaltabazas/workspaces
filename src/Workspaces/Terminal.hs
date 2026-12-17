@@ -7,10 +7,12 @@ module Workspaces.Terminal
   ( isInteractive,
     runPicker,
     runPickerWith,
+    promptText,
     -- * Exportado para los tests
     Style (..),
     Line (..),
     frame,
+    textFrame,
   )
 where
 
@@ -23,6 +25,7 @@ import System.IO
 import System.Posix.IO (stdInput)
 import System.Posix.Terminal
 import Workspaces.Picker
+import Workspaces.TextInput
 
 -- | Los pickers necesitan una terminal de verdad en la entrada y en la salida.
 isInteractive :: IO Bool
@@ -42,7 +45,7 @@ runPickerWith prompt source picker = withRawInput $ bracket_ hideCursor showCurs
   where
     loop :: Int -> Picker -> IO (Maybe String)
     loop drawn p = do
-      n <- draw drawn prompt p
+      n <- draw drawn (frame prompt p)
       key <- readKey
       case step key p of
         Continue p' -> refresh p p' >>= loop n
@@ -53,6 +56,19 @@ runPickerWith prompt source picker = withRawInput $ bracket_ hideCursor showCurs
     refresh before after
       | after.query == before.query = pure after
       | otherwise = maybe after (`setItems` after) <$> source after.query
+
+-- | Pide una línea de texto y la valida al dar Enter: si la validación falla, muestra
+-- el motivo debajo y sigue pidiendo. 'Nothing' si se cancela. Llamarlo solo si 'isInteractive'.
+promptText :: String -> (String -> Either String a) -> IO (Maybe a)
+promptText prompt validate = withRawInput $ bracket_ hideCursor showCursor $ loop 0 newTextInput
+  where
+    loop drawn t = do
+      n <- draw drawn $ textFrame prompt t
+      key <- readKey
+      case textStep validate key t of
+        Editing t' -> loop n t'
+        Submitted a -> finish n prompt (Just t.value) >> pure (Just a)
+        Aborted -> finish n prompt Nothing >> pure Nothing
 
 -- | Entrada sin eco, sin esperar el Enter y sin que Ctrl-C mate el programa
 -- (llega como la tecla '\ETX'). Restaura la terminal pase lo que pase.
@@ -135,7 +151,7 @@ arrow = \case
 
 -- * Dibujo
 
-data Style = Plain | Highlight | Muted
+data Style = Plain | Highlight | Muted | Danger
   deriving (Eq, Show)
 
 data Line = Line Style String
@@ -161,13 +177,18 @@ frame prompt p = header : body ++ position
     position :: [Line]
     position = [Line Muted ("  " ++ show (p.cursor + 1) ++ "/" ++ show total) | total > p.height]
 
--- | Borra lo dibujado antes (@drawn@ líneas) y dibuja el cuadro actual.
+-- | La línea del prompt con lo tipeado y, si Enter fue rechazado, el motivo debajo.
+textFrame :: String -> TextInput -> [Line]
+textFrame prompt t =
+  Line Plain (prompt ++ " " ++ t.value ++ "▏")
+    : [Line Danger ("  " ++ err) | Just err <- [t.problem]]
+
+-- | Borra lo dibujado antes (@drawn@ líneas) y dibuja las líneas dadas.
 -- Devuelve cuántas líneas dibujó.
-draw :: Int -> String -> Picker -> IO Int
-draw drawn prompt p = do
+draw :: Int -> [Line] -> IO Int
+draw drawn ls = do
   cols <- maybe 80 (.width) <$> TS.size
   erase drawn
-  let ls = frame prompt p
   forM_ ls $ putLine cols
   hFlush stdout
   pure $ length ls
@@ -191,6 +212,7 @@ sgrFor = \case
   Plain -> []
   Highlight -> [SetColor Foreground Vivid Cyan]
   Muted -> [SetConsoleIntensity FaintIntensity]
+  Danger -> [SetColor Foreground Vivid Red]
 
 -- | Reemplaza el picker por una línea con la respuesta (nada si se canceló).
 finish :: Int -> String -> Maybe String -> IO ()

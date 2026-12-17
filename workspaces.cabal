@@ -39,6 +39,7 @@ library
       Workspaces.Store
       Workspaces.Template
       Workspaces.Terminal
+      Workspaces.TextInput
       Workspaces.Types
   other-modules:
       Paths_workspaces
@@ -116,6 +117,7 @@ test-suite workspaces-test
       Workspaces.StoreSpec
       Workspaces.TemplateSpec
       Workspaces.TerminalSpec
+      Workspaces.TextInputSpec
       Workspaces.TypesSpec
       Paths_workspaces
   hs-source-dirs:
