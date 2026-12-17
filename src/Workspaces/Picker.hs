@@ -5,6 +5,7 @@ module Workspaces.Picker
     Picker (..),
     Step (..),
     newPicker,
+    setItems,
     step,
     visible,
     window,
@@ -51,6 +52,11 @@ newPicker isSearchable rows options =
       cursor = 0,
       offset = 0
     }
+
+-- | Cambia las opciones y conserva lo tipeado; el cursor vuelve al principio.
+-- Sirve cuando las opciones dependen de lo que se escribe (por ejemplo, los paths).
+setItems :: [String] -> Picker -> Picker
+setItems options p = p {items = options, cursor = 0, offset = 0}
 
 -- | Las opciones que contienen lo tipeado, sin distinguir mayúsculas.
 -- Con el filtro vacío entran todas.

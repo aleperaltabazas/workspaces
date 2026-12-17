@@ -77,6 +77,22 @@ spec = do
     it "does not move when nothing matches" $
       feed (typed "zzz" ++ [KDown, KUp]) p `shouldBe` Continue p {query = "zzz"}
 
+  describe "setItems" $ do
+    it "replaces the options and keeps what was typed" $ do
+      let p = newPicker True 5 ["a", "b"]
+      case feed (typed "x") p of
+        Continue q -> do
+          let q' = setItems ["x1", "x2", "y"] q
+          q'.query `shouldBe` "x"
+          visible q' `shouldBe` ["x1", "x2"]
+        _ -> expectationFailure "expected the picker to continue"
+
+    it "puts the cursor back on the first option" $ do
+      let p = newPicker False 5 ["a", "b", "c"]
+      case feed [KDown, KDown] p of
+        Continue q -> feed [KEnter] (setItems ["x", "y", "z"] q) `shouldBe` Chosen "x"
+        _ -> expectationFailure "expected the picker to continue"
+
   describe "window" $ do
     let p = newPicker False 2 ["a", "b", "c", "d", "e"]
         windowAfter keys = case feed keys p of
